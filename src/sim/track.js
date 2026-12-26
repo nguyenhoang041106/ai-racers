@@ -1,6 +1,8 @@
 // Turns a design (points to drive through and a width) into a track: a closed
 // middle line in even steps, an edge on each side, and the walls along them.
 
+import { wallGrid } from './walls.js';
+
 const STEP = 2; // metres between two points of the middle line, about
 const FINE = 40; // samples between two design points before evening out
 const SOFTEN = 6; // passes that round off the sharpest part of each bend
@@ -69,9 +71,9 @@ export function buildTrack({ points, width }) {
     y: p.y + Math.cos(headings[i]) * offset,
   }));
   const left = edge(-width / 2), right = edge(width / 2);
+  const walls = [...wallsAlong(left), ...wallsAlong(right)];
   return {
-    width, length, centre, left, right,
-    walls: [...wallsAlong(left), ...wallsAlong(right)],
+    width, length, centre, left, right, walls, grid: wallGrid(walls),
     start: { ...centre[0], heading: headings[0] },
   };
 }

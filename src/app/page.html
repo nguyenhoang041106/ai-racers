@@ -11,24 +11,65 @@
 </head>
 <body>
 <main>
-  <canvas id="view" role="img" aria-label="The track from above, with your car and its five distance sensors"></canvas>
+  <canvas id="view" role="img" aria-label="The track from above, with the cars and the five distance sensors of the blue one"></canvas>
   <p id="message" role="status" hidden></p>
 </main>
 <aside>
   <h1>AI racers</h1>
-  <p class="speed"><output id="speed">0</output> km/h</p>
+  <div class="choice" role="group" aria-label="Who drives">
+    <button id="mode-learn" type="button" aria-pressed="true">Cars learn</button>
+    <button id="mode-drive" type="button" aria-pressed="false">You drive</button>
+  </div>
+  <div id="learn">
+    <section>
+      <h2>Generation</h2>
+      <p class="figure"><output id="generation">1</output></p>
+      <p id="driving" class="quiet"></p>
+    </section>
+    <section>
+      <div class="row">
+        <button id="train" type="button">Pause</button>
+        <button id="again" type="button" class="plain">Start over</button>
+      </div>
+      <div class="choice" role="group" aria-label="Speed">
+        <button id="pace-1" type="button" aria-pressed="true">1x</button>
+        <button id="pace-5" type="button" aria-pressed="false">5x</button>
+        <button id="pace-max" type="button" aria-pressed="false">Fastest</button>
+      </div>
+      <label><input id="only-best" type="checkbox"> Show only the best car</label>
+    </section>
+    <section>
+      <h2>Best run so far</h2>
+      <p id="best"></p>
+      <figure id="chart-metres" hidden>
+        <figcaption>Distance of each generation's best</figcaption>
+        <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="5" x2="228" y2="5"/><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
+        <output></output>
+      </figure>
+      <figure id="chart-time" hidden>
+        <figcaption>Its time for the 2 laps</figcaption>
+        <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
+        <output></output>
+      </figure>
+    </section>
+  </div>
+  <div id="drive" hidden>
+    <section>
+      <h2>Speed</h2>
+      <p class="figure"><output id="speed">0</output> km/h</p>
+    </section>
+    <section>
+      <dl>
+        <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+        <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+      </dl>
+      <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
+    </section>
+  </div>
   <section>
-    <h2>Distance to the wall</h2>
+    <h2>What the blue car sees</h2>
     <ol id="sensors"></ol>
-  </section>
-  <section>
-    <h2>Drive</h2>
-    <dl>
-      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
-      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
-      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
-    </dl>
-    <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
   </section>
 </aside>
 <script>

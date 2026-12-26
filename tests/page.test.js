@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { buildPage } from '../tools/build.mjs';
 import { openPage } from './helpers-page.js';
 
-test('the page starts with a standing car and five readings', () => {
-  const p = openPage();
+test('driving starts with a standing car and five readings', () => {
+  const p = openPage({ drive: true });
   assert.deepEqual(p.errors, []);
   assert.equal(p.speed(), 0);
   assert.equal(p.distances().length, 5);
@@ -14,7 +14,7 @@ test('the page starts with a standing car and five readings', () => {
 });
 
 test('holding the up arrow makes the car go and changes the readings', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   const before = p.distances();
   p.down('ArrowUp');
   p.run(1.5);
@@ -24,7 +24,7 @@ test('holding the up arrow makes the car go and changes the readings', () => {
 });
 
 test('driving into a wall stops the car, says so, and R brings it back', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   const start = p.distances();
   p.down('ArrowUp');
   p.run(12);
@@ -38,7 +38,7 @@ test('driving into a wall stops the car, says so, and R brings it back', () => {
 });
 
 test('the button brings the car back as well', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   const start = p.distances();
   p.down('ArrowUp');
   p.run(1);
@@ -50,7 +50,7 @@ test('the button brings the car back as well', () => {
 });
 
 test('Ctrl+R stays the browser\'s own reload', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   p.down('ArrowUp');
   p.run(1);
   p.down('r', { ctrlKey: true });
@@ -60,7 +60,7 @@ test('Ctrl+R stays the browser\'s own reload', () => {
 
 test('the car goes equally fast on a slow and on a fast screen', () => {
   const speeds = [30, 60, 144].map((fps) => {
-    const p = openPage();
+    const p = openPage({ drive: true });
     p.down('ArrowUp');
     p.run(1, fps);
     return p.speed();
@@ -69,7 +69,7 @@ test('the car goes equally fast on a slow and on a fast screen', () => {
 });
 
 test('after a long pause, as with a hidden tab, the car has not driven on by itself', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   p.down('ArrowUp');
   p.run(0.5);
   const before = p.speed();
@@ -79,7 +79,7 @@ test('after a long pause, as with a hidden tab, the car has not driven on by its
 });
 
 test('the car and its rays are drawn, and move', () => {
-  const p = openPage();
+  const p = openPage({ drive: true });
   const pixels = () => p.picture().getContext('2d').getImageData(0, 0, p.picture().width, p.picture().height).data;
   const a = pixels();
   p.down('ArrowUp');

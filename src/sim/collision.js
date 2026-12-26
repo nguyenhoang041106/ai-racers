@@ -8,11 +8,11 @@ const inside = (car, x, y) => {
   return Math.abs(dx * c + dy * s) <= CAR.length / 2 && Math.abs(dy * c - dx * s) <= CAR.width / 2;
 };
 
-/** Whether any part of the car's body touches a wall. */
-export function hitsWall(car, walls) {
+/** Whether any part of the car's body touches a wall. `grid` comes from wallGrid. */
+export function hitsWall(car, grid) {
   let corners = null;
-  for (const { ax, ay, bx, by } of walls) {
-    // Most walls are far away: leave those out before the exact test.
+  for (const { ax, ay, bx, by } of grid.near(car.x, car.y, REACH)) {
+    // Some of them are still too far away: leave those out before the exact test.
     if (Math.min(ax, bx) > car.x + REACH || Math.max(ax, bx) < car.x - REACH
       || Math.min(ay, by) > car.y + REACH || Math.max(ay, by) < car.y - REACH) continue;
     if (inside(car, ax, ay)) return true;

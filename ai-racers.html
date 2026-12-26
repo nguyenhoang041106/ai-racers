@@ -8,7 +8,7 @@
 <style>
 :root {
   --ground: #cfd8c0; --panel: #f7f8f3; --ink: #20261d; --quiet: #5d6657; --line: #d9dfcf;
-  --button: #20261d; --button-ink: #fff;
+  --button: #20261d; --button-ink: #fff; --car: #2f63d8;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -25,11 +25,14 @@ main { position: relative; min-width: 0; min-height: 0; }
   margin: 0; padding: 12px 18px; border-radius: 6px; width: max-content; max-width: calc(100% - 32px);
   background: var(--ink); color: #fff; font-size: 17px; text-align: center;
 }
-aside { background: var(--panel); padding: 22px 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+aside { background: var(--panel); padding: 20px 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
+#learn, #drive { display: grid; gap: 22px; }
+section > * + * { margin-top: 10px; }
 h1 { font-size: 17px; font-weight: 650; margin: 0; }
-h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 10px; }
-.speed { margin: -12px 0 0; color: var(--quiet); }
-#speed { font-size: 60px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 8px; }
+p { margin: 0; }
+.quiet, .figure, figcaption, figure output { color: var(--quiet); }
+.figure output { font-size: 52px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 #sensors { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 #sensors li { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
 #sensors .distance { font-variant-numeric: tabular-nums; }
@@ -41,13 +44,29 @@ kbd {
   display: inline-block; min-width: 24px; padding: 1px 6px; text-align: center; font: inherit; font-size: 13px;
   border: 1px solid #b9c1ae; border-bottom-width: 2px; border-radius: 4px; background: #fff;
 }
+.row, .choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.row { gap: 8px; }
+.choice { border-radius: 6px; background: var(--line); padding: 3px; }
+label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+input { width: 16px; height: 16px; margin: 0; accent-color: var(--button); }
+figure { margin: 14px 0 0; font-size: 13px; }
+figure svg { display: block; width: 100%; margin: 4px 0; touch-action: pan-y; }
+figure output { font-variant-numeric: tabular-nums; }
+svg line { stroke: var(--line); stroke-width: 1; }
+svg path { fill: none; stroke: var(--car); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg circle { fill: var(--car); stroke: var(--panel); stroke-width: 2; }
 button {
   width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer;
   background: var(--button); color: var(--button-ink);
 }
 button kbd { margin-left: 6px; background: transparent; border-color: #7b8474; font-weight: 400; }
 button:hover { background: #3a4335; }
-button:focus-visible { outline: 3px solid #2f63d8; outline-offset: 2px; }
+button.plain { background: var(--line); color: var(--ink); }
+button.plain:hover { background: #c8d0bc; }
+.choice button { padding: 5px 8px; border-radius: 4px; background: none; color: var(--ink); font-weight: 400; }
+.choice button:hover { background: #c8d0bc; }
+.choice button[aria-pressed="true"] { background: #fff; font-weight: 600; }
+button:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
 @media (max-width: 760px) {
   body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
 }
@@ -55,32 +74,171 @@ button:focus-visible { outline: 3px solid #2f63d8; outline-offset: 2px; }
 </head>
 <body>
 <main>
-  <canvas id="view" role="img" aria-label="The track from above, with your car and its five distance sensors"></canvas>
+  <canvas id="view" role="img" aria-label="The track from above, with the cars and the five distance sensors of the blue one"></canvas>
   <p id="message" role="status" hidden></p>
 </main>
 <aside>
   <h1>AI racers</h1>
-  <p class="speed"><output id="speed">0</output> km/h</p>
+  <div class="choice" role="group" aria-label="Who drives">
+    <button id="mode-learn" type="button" aria-pressed="true">Cars learn</button>
+    <button id="mode-drive" type="button" aria-pressed="false">You drive</button>
+  </div>
+  <div id="learn">
+    <section>
+      <h2>Generation</h2>
+      <p class="figure"><output id="generation">1</output></p>
+      <p id="driving" class="quiet"></p>
+    </section>
+    <section>
+      <div class="row">
+        <button id="train" type="button">Pause</button>
+        <button id="again" type="button" class="plain">Start over</button>
+      </div>
+      <div class="choice" role="group" aria-label="Speed">
+        <button id="pace-1" type="button" aria-pressed="true">1x</button>
+        <button id="pace-5" type="button" aria-pressed="false">5x</button>
+        <button id="pace-max" type="button" aria-pressed="false">Fastest</button>
+      </div>
+      <label><input id="only-best" type="checkbox"> Show only the best car</label>
+    </section>
+    <section>
+      <h2>Best run so far</h2>
+      <p id="best"></p>
+      <figure id="chart-metres" hidden>
+        <figcaption>Distance of each generation's best</figcaption>
+        <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="5" x2="228" y2="5"/><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
+        <output></output>
+      </figure>
+      <figure id="chart-time" hidden>
+        <figcaption>Its time for the 2 laps</figcaption>
+        <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
+        <output></output>
+      </figure>
+    </section>
+  </div>
+  <div id="drive" hidden>
+    <section>
+      <h2>Speed</h2>
+      <p class="figure"><output id="speed">0</output> km/h</p>
+    </section>
+    <section>
+      <dl>
+        <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+        <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+      </dl>
+      <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
+    </section>
+  </div>
   <section>
-    <h2>Distance to the wall</h2>
+    <h2>What the blue car sees</h2>
     <ol id="sensors"></ol>
-  </section>
-  <section>
-    <h2>Drive</h2>
-    <dl>
-      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
-      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
-      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
-    </dl>
-    <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
   </section>
 </aside>
 <script>
 'use strict';
-// src/sim/track.js
+// src/sim/geometry.js
 const module1 = (() => {
+// Lines and rays. A wall is a straight piece { ax, ay, bx, by }.
+
+/**
+ * How far along a ray a wall is met, or Infinity when it is missed.
+ * (dx, dy) must have length 1. The ends of the wall belong to it, so a ray
+ * cannot slip through the point where two walls join.
+ */
+function raySegment(ox, oy, dx, dy, wall) {
+  const ex = wall.bx - wall.ax, ey = wall.by - wall.ay;
+  const cross = dx * ey - dy * ex;
+  if (cross === 0) return Infinity;
+  const wx = wall.ax - ox, wy = wall.ay - oy;
+  const along = (wx * ey - wy * ex) / cross;
+  const share = (wx * dy - wy * dx) / cross;
+  return along >= 0 && share >= 0 && share <= 1 ? along : Infinity;
+}
+
+const side = (ax, ay, bx, by, px, py) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
+const inBox = (ax, ay, bx, by, px, py) =>
+  px >= Math.min(ax, bx) && px <= Math.max(ax, bx) && py >= Math.min(ay, by) && py <= Math.max(ay, by);
+
+/** Whether segment a-b and segment c-d share a point. Touching counts. */
+function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+  const c = side(ax, ay, bx, by, cx, cy), d = side(ax, ay, bx, by, dx, dy);
+  const a = side(cx, cy, dx, dy, ax, ay), b = side(cx, cy, dx, dy, bx, by);
+  if (c * d < 0 && a * b < 0) return true;
+  return (c === 0 && inBox(ax, ay, bx, by, cx, cy)) || (d === 0 && inBox(ax, ay, bx, by, dx, dy))
+    || (a === 0 && inBox(cx, cy, dx, dy, ax, ay)) || (b === 0 && inBox(cx, cy, dx, dy, bx, by));
+}
+return { raySegment, segmentsCross };
+})();
+
+// src/sim/walls.js
+const module2 = (() => {
+// Sorts the walls into a grid of squares, so that a ray or a car looks only at
+// the walls close to it. With a whole pack of cars that makes the difference
+// between slow and fast training.
+const { raySegment } = module1;
+
+const CELL = 5;      // metres
+const MARGIN = 1e-6; // a wall on the edge of a square counts for both sides
+
+function wallGrid(walls) {
+  const xs = walls.flatMap((w) => [w.ax, w.bx]), ys = walls.flatMap((w) => [w.ay, w.by]);
+  const left = xs.length ? Math.min(...xs) - CELL : 0, top = ys.length ? Math.min(...ys) - CELL : 0;
+  const columns = xs.length ? Math.ceil((Math.max(...xs) + CELL - left) / CELL) : 0;
+  const rows = ys.length ? Math.ceil((Math.max(...ys) + CELL - top) / CELL) : 0;
+  const column = (x) => Math.floor((x - left) / CELL), row = (y) => Math.floor((y - top) / CELL);
+  const cells = Array.from({ length: columns * rows }, () => []);
+  for (const w of walls) {
+    for (let r = row(Math.min(w.ay, w.by) - MARGIN); r <= row(Math.max(w.ay, w.by) + MARGIN); r++) {
+      for (let c = column(Math.min(w.ax, w.bx) - MARGIN); c <= column(Math.max(w.ax, w.bx) + MARGIN); c++) cells[r * columns + c].push(w);
+    }
+  }
+
+  /** The distance to the first wall along a ray, or Infinity if none lies within range. */
+  function ray(x, y, dx, dy, range) {
+    let c = column(x), r = row(y), best = Infinity;
+    const stepC = Math.sign(dx), stepR = Math.sign(dy);
+    // How far along the ray the next column and the next row begin.
+    let nextC = dx ? (left + (c + (dx > 0)) * CELL - x) / dx : Infinity;
+    let nextR = dy ? (top + (r + (dy > 0)) * CELL - y) / dy : Infinity;
+    const wideC = dx ? CELL / Math.abs(dx) : Infinity, wideR = dy ? CELL / Math.abs(dy) : Infinity;
+    for (let from = 0; from <= range;) {
+      if (c >= 0 && c < columns && r >= 0 && r < rows) {
+        for (const w of cells[r * columns + c]) {
+          const d = raySegment(x, y, dx, dy, w);
+          if (d < best) best = d;
+        }
+      }
+      const to = Math.min(nextC, nextR);
+      if (best <= to) break; // nothing further along can be nearer
+      from = to;
+      if (nextC < nextR) { c += stepC; nextC += wideC; } else { r += stepR; nextR += wideR; }
+    }
+    return best <= range ? best : Infinity;
+  }
+
+  /** All walls that come within `reach` of a place, and some that are a little further. */
+  function near(x, y, reach) {
+    const found = new Set();
+    for (let r = Math.max(0, row(y - reach)); r <= Math.min(rows - 1, row(y + reach)); r++) {
+      for (let c = Math.max(0, column(x - reach)); c <= Math.min(columns - 1, column(x + reach)); c++) {
+        for (const w of cells[r * columns + c]) found.add(w);
+      }
+    }
+    return found;
+  }
+
+  return { ray, near };
+}
+return { wallGrid };
+})();
+
+// src/sim/track.js
+const module3 = (() => {
 // Turns a design (points to drive through and a width) into a track: a closed
 // middle line in even steps, an edge on each side, and the walls along them.
+
+const { wallGrid } = module2;
 
 const STEP = 2; // metres between two points of the middle line, about
 const FINE = 40; // samples between two design points before evening out
@@ -150,9 +308,9 @@ function buildTrack({ points, width }) {
     y: p.y + Math.cos(headings[i]) * offset,
   }));
   const left = edge(-width / 2), right = edge(width / 2);
+  const walls = [...wallsAlong(left), ...wallsAlong(right)];
   return {
-    width, length, centre, left, right,
-    walls: [...wallsAlong(left), ...wallsAlong(right)],
+    width, length, centre, left, right, walls, grid: wallGrid(walls),
     start: { ...centre[0], heading: headings[0] },
   };
 }
@@ -160,7 +318,7 @@ return { buildTrack };
 })();
 
 // src/sim/car.js
-const module2 = (() => {
+const module4 = (() => {
 // How the car moves. Metres, seconds and radians. The y axis points down, as
 // on the screen, so a growing heading turns the car clockwise: to its right.
 // Whoever drives gives { throttle, steer }, both from -1 to 1: a negative
@@ -228,44 +386,10 @@ function carCorners({ x, y, heading }) {
 return { CAR, createCar, moveCar, carCorners };
 })();
 
-// src/sim/geometry.js
-const module3 = (() => {
-// Lines and rays. A wall is a straight piece { ax, ay, bx, by }.
-
-/**
- * How far along a ray a wall is met, or Infinity when it is missed.
- * (dx, dy) must have length 1. The ends of the wall belong to it, so a ray
- * cannot slip through the point where two walls join.
- */
-function raySegment(ox, oy, dx, dy, wall) {
-  const ex = wall.bx - wall.ax, ey = wall.by - wall.ay;
-  const cross = dx * ey - dy * ex;
-  if (cross === 0) return Infinity;
-  const wx = wall.ax - ox, wy = wall.ay - oy;
-  const along = (wx * ey - wy * ex) / cross;
-  const share = (wx * dy - wy * dx) / cross;
-  return along >= 0 && share >= 0 && share <= 1 ? along : Infinity;
-}
-
-const side = (ax, ay, bx, by, px, py) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
-const inBox = (ax, ay, bx, by, px, py) =>
-  px >= Math.min(ax, bx) && px <= Math.max(ax, bx) && py >= Math.min(ay, by) && py <= Math.max(ay, by);
-
-/** Whether segment a-b and segment c-d share a point. Touching counts. */
-function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
-  const c = side(ax, ay, bx, by, cx, cy), d = side(ax, ay, bx, by, dx, dy);
-  const a = side(cx, cy, dx, dy, ax, ay), b = side(cx, cy, dx, dy, bx, by);
-  if (c * d < 0 && a * b < 0) return true;
-  return (c === 0 && inBox(ax, ay, bx, by, cx, cy)) || (d === 0 && inBox(ax, ay, bx, by, dx, dy))
-    || (a === 0 && inBox(cx, cy, dx, dy, ax, ay)) || (b === 0 && inBox(cx, cy, dx, dy, bx, by));
-}
-return { raySegment, segmentsCross };
-})();
-
 // src/sim/collision.js
-const module4 = (() => {
-const { segmentsCross } = module3;
-const { CAR, carCorners } = module2;
+const module5 = (() => {
+const { segmentsCross } = module1;
+const { CAR, carCorners } = module4;
 
 const REACH = Math.hypot(CAR.length, CAR.width) / 2;
 
@@ -274,11 +398,11 @@ const inside = (car, x, y) => {
   return Math.abs(dx * c + dy * s) <= CAR.length / 2 && Math.abs(dy * c - dx * s) <= CAR.width / 2;
 };
 
-/** Whether any part of the car's body touches a wall. */
-function hitsWall(car, walls) {
+/** Whether any part of the car's body touches a wall. `grid` comes from wallGrid. */
+function hitsWall(car, grid) {
   let corners = null;
-  for (const { ax, ay, bx, by } of walls) {
-    // Most walls are far away: leave those out before the exact test.
+  for (const { ax, ay, bx, by } of grid.near(car.x, car.y, REACH)) {
+    // Some of them are still too far away: leave those out before the exact test.
     if (Math.min(ax, bx) > car.x + REACH || Math.max(ax, bx) < car.x - REACH
       || Math.min(ay, by) > car.y + REACH || Math.max(ay, by) < car.y - REACH) continue;
     if (inside(car, ax, ay)) return true;
@@ -294,9 +418,7 @@ return { hitsWall };
 })();
 
 // src/sim/sensors.js
-const module5 = (() => {
-const { raySegment } = module3;
-
+const module6 = (() => {
 /** Directions for `count` sensors, spread evenly over `spread` radians, left to right. */
 function sensorAngles(count, spread) {
   if (count === 1) return [0];
@@ -305,16 +427,15 @@ function sensorAngles(count, spread) {
 
 /**
  * Fires one ray from the middle of the car in each direction.
+ * @param grid the walls, from wallGrid
  * @returns for each: distance to the nearest wall (at most `range`), whether
  * there was one within range, and the point where the ray ends
  */
-function sense(car, walls, angles, range) {
+function sense(car, grid, angles, range) {
   return angles.map((angle) => {
     const dx = Math.cos(car.heading + angle), dy = Math.sin(car.heading + angle);
-    let distance = Infinity;
-    for (const wall of walls) distance = Math.min(distance, raySegment(car.x, car.y, dx, dy, wall));
-    const hit = distance <= range;
-    if (!hit) distance = range;
+    const wall = grid.ray(car.x, car.y, dx, dy, range), hit = wall <= range;
+    const distance = hit ? wall : range;
     return { angle, distance, hit, x: car.x + dx * distance, y: car.y + dy * distance };
   });
 }
@@ -322,18 +443,18 @@ return { sensorAngles, sense };
 })();
 
 // src/sim/race.js
-const module6 = (() => {
+const module7 = (() => {
 // Puts a driver into a car. A driver is any function from what it can see,
-// { readings, speed }, to { throttle, steer }: the keyboard now, a brain later.
-const { createCar, moveCar } = module2;
-const { hitsWall } = module4;
-const { sense, sensorAngles } = module5;
+// { readings, speed }, to { throttle, steer }: the keyboard is one, a brain another.
+const { createCar, moveCar } = module4;
+const { hitsWall } = module5;
+const { sense, sensorAngles } = module6;
 
 const SENSORS = { angles: sensorAngles(5, Math.PI), range: 60 };
 
 function createRacer(track, driver, sensors = SENSORS) {
   const car = createCar(track.start);
-  return { car, driver, sensors, readings: sense(car, track.walls, sensors.angles, sensors.range) };
+  return { car, driver, sensors, readings: sense(car, track.grid, sensors.angles, sensors.range) };
 }
 
 /** One step of the simulation for one car: look, decide, move, check the walls. */
@@ -341,14 +462,14 @@ function stepRacer(racer, track, dt) {
   const { car, sensors } = racer;
   if (car.crashed) return;
   moveCar(car, racer.driver({ readings: racer.readings, speed: car.speed }), dt);
-  if (hitsWall(car, track.walls)) { car.crashed = true; car.speed = 0; }
-  racer.readings = sense(car, track.walls, sensors.angles, sensors.range);
+  if (hitsWall(car, track.grid)) { car.crashed = true; car.speed = 0; }
+  racer.readings = sense(car, track.grid, sensors.angles, sensors.range);
 }
 return { SENSORS, createRacer, stepRacer };
 })();
 
 // src/drivers/keyboard.js
-const module7 = (() => {
+const module8 = (() => {
 // The human driver: turns held arrow keys into controls.
 const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
@@ -370,8 +491,226 @@ function createKeyboard(target) {
 return { createKeyboard };
 })();
 
+// src/sim/progress.js
+const module9 = (() => {
+// How far a car has come along the track. Driving past the start line goes on
+// counting: one lap is track.length metres. Going backwards counts down.
+
+const LOOK = 6; // points of the middle line to search each way from the last one
+
+const startProgress = () => ({ at: 0, distance: 0 });
+
+/** Brings the progress up to the place of the car. To be called every step. */
+function followProgress(progress, track, { x, y }) {
+  const { centre, length } = track, n = centre.length, step = length / n;
+  const away = (i) => { const p = centre[((i % n) + n) % n]; return (p.x - x) ** 2 + (p.y - y) ** 2; };
+  // Only near the last place, so that a piece of track next door never counts.
+  let best = progress.at;
+  for (let i = progress.at - LOOK; i <= progress.at + LOOK; i++) if (away(i) < away(best)) best = i;
+  progress.at = best;
+  // Between two points: how far the car stands along the direction of the track.
+  const a = centre[(((best - 1) % n) + n) % n], p = centre[((best % n) + n) % n], b = centre[(((best + 1) % n) + n) % n];
+  const tx = b.x - a.x, ty = b.y - a.y, l = Math.hypot(tx, ty);
+  const along = ((x - p.x) * tx + (y - p.y) * ty) / l;
+  progress.distance = best * step + Math.max(-step, Math.min(step, along));
+  return progress;
+}
+return { startProgress, followProgress };
+})();
+
+// src/learn/random.js
+const module10 = (() => {
+/** Random numbers from 0 up to 1 that are the same again for the same seed (mulberry32). */
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A random number from the bell curve around 0 with standard deviation 1. */
+const bell = (random) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+return { randomFrom, bell };
+})();
+
+// src/learn/brain.js
+const module11 = (() => {
+// A small neural network. `sizes` says how many cells each layer has, from the
+// inputs to the outputs. `weights` holds, for each cell after the first layer,
+// one weight for every cell before it and then its bias.
+const { CAR } = module4;
+const { bell } = module10;
+
+const weightCount = (sizes) => sizes.slice(1).reduce((sum, n, i) => sum + n * (sizes[i] + 1), 0);
+
+const randomBrain = (sizes, random) =>
+  ({ sizes, weights: Array.from({ length: weightCount(sizes) }, () => bell(random)) });
+
+function think({ sizes, weights }, inputs) {
+  let layer = inputs, w = 0;
+  for (let l = 1; l < sizes.length; l++) {
+    const next = [];
+    for (let i = 0; i < sizes[l]; i++) {
+      let sum = 0;
+      for (const value of layer) sum += value * weights[w++];
+      next.push(Math.tanh(sum + weights[w++]));
+    }
+    layer = next;
+  }
+  return layer;
+}
+
+/** Lets a brain drive. It sees each distance as a share of the range, and the speed as a share of the top speed. */
+function brainDriver(brain, range) {
+  return ({ readings, speed }) => {
+    // The root spreads out the short distances, where the danger is.
+    const inputs = readings.map((r) => Math.sqrt(r.distance / range));
+    inputs.push(speed / CAR.topSpeed);
+    const [throttle, steer] = think(brain, inputs);
+    return { throttle, steer };
+  };
+}
+return { weightCount, randomBrain, think, brainDriver };
+})();
+
+// src/learn/evolve.js
+const module12 = (() => {
+// From one generation of brains to the next: the best stay, their children
+// take over most of the pack, and a few newcomers bring in fresh ideas.
+const { bell } = module10;
+const { randomBrain } = module11;
+
+const EVOLUTION = {
+  keep: 4,          // the best brains that go on unchanged
+  parents: 0.2,     // the share of the pack that may have children
+  newcomers: 3,     // brains made from nothing
+  change: 0.2,      // the chance of each weight to mutate
+  strength: 0.4,    // how far it then moves, as a standard deviation
+};
+
+const firstGeneration = (sizes, count, random) =>
+  Array.from({ length: count }, () => randomBrain(sizes, random));
+
+function child(mother, father, random) {
+  const weights = mother.weights.map((w, i) => {
+    const inherited = random() < 0.5 ? w : father.weights[i];
+    return random() < EVOLUTION.change ? inherited + EVOLUTION.strength * bell(random) : inherited;
+  });
+  return { sizes: mother.sizes, weights };
+}
+
+/** @param scored the last generation as { brain, score }, a higher score being better */
+function nextGeneration(scored, random) {
+  const ranked = [...scored].sort((a, b) => b.score - a.score).map((s) => s.brain);
+  const parents = ranked.slice(0, Math.max(2, Math.ceil(ranked.length * EVOLUTION.parents)));
+  // Two draws and the better of them: good parents have more children.
+  const pick = () => parents[Math.floor(Math.min(random(), random()) * parents.length)];
+  const next = ranked.slice(0, EVOLUTION.keep);
+  while (next.length < scored.length - EVOLUTION.newcomers) next.push(child(pick(), pick(), random));
+  while (next.length < scored.length) next.push(randomBrain(ranked[0].sizes, random));
+  return next;
+}
+return { EVOLUTION, firstGeneration, nextGeneration };
+})();
+
+// src/learn/training.js
+const module13 = (() => {
+// Lets a whole pack of brains drive, scores each run and breeds the next
+// generation from the best. Nothing here knows about the page: call step()
+// as often as wanted.
+const { createRacer, stepRacer, SENSORS } = module7;
+const { startProgress, followProgress } = module9;
+const { brainDriver } = module11;
+const { firstGeneration, nextGeneration } = module12;
+const { randomFrom } = module10;
+
+const TRAINING = {
+  count: 60,        // cars in a generation
+  sizes: [SENSORS.angles.length + 1, 6, 2], // the sensors and the speed in, throttle and steering out
+  laps: 2,          // a run is over when the car has driven this far: the second lap begins at speed
+  patience: 3,      // seconds in which a car has to come
+  advance: 5,       // this many metres further, or it is taken out
+  limit: 120,       // seconds, for whoever just crawls round
+};
+
+/**
+ * @param brains the first generation; random ones if left out
+ * @returns the training. `cars` are those of the present generation, `history`
+ * has the best run of each generation that is over, `best` the best of all.
+ */
+function createTraining(track, { count = TRAINING.count, brains, seed = 1 } = {}) {
+  const random = randomFrom(seed), goal = TRAINING.laps * track.length;
+  let steps = 0;
+
+  const line = (list) => list.map((brain, i) => ({
+    brain,
+    racer: createRacer(track, brainDriver(brain, SENSORS.range)),
+    progress: startProgress(track),
+    metres: 0,        // the furthest it has come
+    state: 'driving', // then crashed, stuck, late or finished
+    time: 0,
+    score: 0,
+    champion: training.history.length > 0 && i === 0,
+    mark: 0,          // metres at the last look whether it still gets on
+  }));
+
+  function drive(car, dt) {
+    stepRacer(car.racer, track, dt);
+    car.time = steps * dt;
+    car.metres = Math.min(goal, Math.max(car.metres, followProgress(car.progress, track, car.racer.car).distance));
+    if (car.racer.car.crashed) car.state = 'crashed';
+    else if (car.metres === goal) car.state = 'finished';
+    else if (car.time >= TRAINING.limit) car.state = 'late';
+    else if (steps % Math.round(TRAINING.patience / dt) === 0) {
+      if (car.metres < car.mark + TRAINING.advance) car.state = 'stuck';
+      car.mark = car.metres;
+    }
+    // One point a metre. Whoever finishes gets a point more for each second to spare.
+    car.score = car.metres + (car.state === 'finished' ? TRAINING.limit - car.time : 0);
+  }
+
+  function breed() {
+    const { cars, history, generation } = training;
+    const { brain, metres, time, score, state } = cars.reduce((a, b) => (b.score > a.score ? b : a));
+    const run = { generation, brain, metres, time, score, finished: state === 'finished' };
+    history.push(run);
+    if (!training.best || score > training.best.score) training.best = run;
+    training.generation++;
+    steps = 0;
+    training.cars = line(nextGeneration(cars, random));
+  }
+
+  const training = {
+    generation: 1,
+    history: [],
+    best: null,
+    cars: [],
+    /** One step for every car still driving. After the last one is out, the next generation stands ready. */
+    step(dt) {
+      steps++;
+      for (const car of training.cars) if (car.state === 'driving') drive(car, dt);
+      if (!training.driving()) breed();
+    },
+    driving: () => training.cars.reduce((n, c) => n + (c.state === 'driving'), 0),
+    /** Last generation's best while it is driving, then whoever is furthest ahead. */
+    leader() {
+      const [first] = training.cars;
+      if (first.champion && first.state === 'driving') return first;
+      return training.cars.reduce((a, b) => (b.state === 'driving' && (!a || b.metres > a.metres) ? b : a), null);
+    },
+  };
+  training.cars = line(brains ?? firstGeneration(TRAINING.sizes, count, random));
+  return training;
+}
+return { TRAINING, createTraining };
+})();
+
 // src/data/first-track.js
-const module8 = (() => {
+const module14 = (() => {
 // The first track, drawn by hand. Metres; y grows downwards. The car starts at
 // the first point and drives through the others in order.
 const firstTrack = {
@@ -387,14 +726,64 @@ const firstTrack = {
 return { firstTrack };
 })();
 
+// src/app/chart.js
+const module15 = (() => {
+// A small line chart: one value for each generation. The empty drawing stands
+// in page.html, this fills it in.
+const WIDTH = 228, HEIGHT = 56, EDGE = 5; // as in the viewBox there
+const MOST_POINTS = 200;
+
+/** At most `most` of the points, evenly spread, always with the first and the last. */
+function thin(points, most) {
+  if (points.length <= most) return points;
+  return Array.from({ length: most }, (_, i) => points[Math.round((i * (points.length - 1)) / (most - 1))]);
+}
+
+/**
+ * @param figure the element from page.html
+ * @param tell turns a value into words, such as "312 m"
+ * @param range turns the points into [value at the bottom, value at the top]
+ */
+function createChart(figure, { tell, range }) {
+  const svg = figure.querySelector('svg'), line = svg.querySelector('path');
+  const dot = svg.querySelector('circle'), note = figure.querySelector('output');
+  let points = [], x = () => 0, y = () => 0;
+
+  function point(p) {
+    dot.setAttribute('cx', x(p));
+    dot.setAttribute('cy', y(p));
+    note.textContent = `Generation ${p.generation}: ${tell(p.value)}`;
+  }
+  svg.addEventListener('pointermove', (e) => {
+    const box = svg.getBoundingClientRect(), at = ((e.clientX - box.left) / box.width) * WIDTH;
+    point(points.reduce((a, b) => (Math.abs(x(b) - at) < Math.abs(x(a) - at) ? b : a)));
+  });
+  svg.addEventListener('pointerleave', () => point(points.at(-1)));
+
+  /** Shows these points ({ generation, value }); with fewer than two there is nothing to see yet. */
+  return function show(all) {
+    figure.hidden = all.length < 2;
+    if (figure.hidden) return;
+    points = thin(all, MOST_POINTS);
+    const from = points[0].generation, to = points.at(-1).generation, [low, high] = range(points);
+    x = (p) => EDGE + ((WIDTH - 2 * EDGE) * (p.generation - from)) / (to - from);
+    y = (p) => HEIGHT - EDGE - ((HEIGHT - 2 * EDGE) * (p.value - low)) / (high - low || 1);
+    line.setAttribute('d', points.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)} ${y(p).toFixed(1)}`).join(''));
+    svg.setAttribute('aria-label', `Best car of each generation: ${tell(points[0].value)} in generation ${from}, ${tell(points.at(-1).value)} in generation ${to}`);
+    if (!svg.matches(':hover')) point(points.at(-1));
+  };
+}
+return { thin, createChart };
+})();
+
 // src/app/draw.js
-const module9 = (() => {
+const module16 = (() => {
 // Everything that is painted on the canvas. The canvas is scaled so that one
 // unit is one metre of the ground.
-const { CAR } = module2;
+const { CAR } = module4;
 
 const COLOURS = {
-  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94',
+  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94', other: '#e4ddc8',
   glass: '#dce8f5', tyre: '#17191c',
 };
 const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
@@ -477,7 +866,8 @@ function drawRays(ctx, racer) {
   }
 }
 
-function drawCar(ctx, car) {
+/** @param colour of the body, unless the car is a wreck */
+function drawCar(ctx, car, colour = COLOURS.car) {
   const l = CAR.length, w = CAR.width;
   const box = (x, y, bw, bh, colour) => { ctx.fillStyle = colour; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh); };
   ctx.save();
@@ -491,7 +881,7 @@ function drawCar(ctx, car) {
     box(0, 0, 0.9, 0.4, COLOURS.tyre);
     ctx.restore();
   }
-  ctx.fillStyle = car.crashed ? COLOURS.wrecked : COLOURS.car;
+  ctx.fillStyle = car.crashed ? COLOURS.wrecked : colour;
   ctx.beginPath();
   ctx.moveTo(-l / 2, -w * 0.42);
   ctx.lineTo(l * 0.3, -w * 0.42);
@@ -504,38 +894,122 @@ function drawCar(ctx, car) {
   box(-l * 0.3, 0, 0.4, w * 0.56, COLOURS.glass);
   ctx.restore();
 }
-return { nearness, fit, drawTrack, drawRays, drawCar };
+
+/** The rest of the pack, faint enough to leave the best car in front. */
+function drawPack(ctx, cars) {
+  ctx.save();
+  for (const { racer, state } of cars) {
+    ctx.globalAlpha = state === 'driving' ? 0.7 : 0.3;
+    drawCar(ctx, racer.car, COLOURS.other);
+  }
+  ctx.restore();
+}
+return { nearness, fit, drawTrack, drawRays, drawCar, drawPack };
 })();
 
 // src/app/main.js
-const module10 = (() => {
-const { buildTrack } = module1;
-const { createRacer, stepRacer } = module6;
-const { createKeyboard } = module7;
-const { firstTrack } = module8;
-const { drawCar, drawRays, drawTrack, fit, nearness } = module9;
+const module17 = (() => {
+const { buildTrack } = module3;
+const { createRacer, stepRacer } = module7;
+const { createKeyboard } = module8;
+const { createTraining, TRAINING } = module13;
+const { firstTrack } = module14;
+const { createChart } = module15;
+const { drawCar, drawPack, drawRays, drawTrack, fit, nearness } = module16;
 
 const STEP = 1 / 60;       // seconds of driving in one step of the simulation
-const MOST_CATCH_UP = 0.1; // after a pause the car drives on from where it was
+const MOST_CATCH_UP = 0.1; // after a pause the cars drive on from where they were
+const BUSY = 12;           // milliseconds of each picture for training at full speed
+const MOST_STEPS = 3000;   // and this many steps at most
 const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
+const PACES = { 'pace-1': 1, 'pace-5': 5, 'pace-max': Infinity };
 
 const $ = (id) => document.getElementById(id);
+const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 const canvas = $('view');
 const track = buildTrack(firstTrack);
+const goal = TRAINING.laps * track.length;
+
+// --- You drive ---------------------------------------------------------------
+
 const keyboard = createKeyboard(window);
-let racer = createRacer(track, keyboard);
+let mine = createRacer(track, keyboard);
+
+function restart() { mine = createRacer(track, keyboard); }
+$('restart').addEventListener('click', restart);
+window.addEventListener('keydown', (e) => {
+  if (learning || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
+  restart();
+});
+
+// --- Cars learn --------------------------------------------------------------
+
+const newTraining = () => createTraining(track, { seed: Math.floor(Math.random() * 2 ** 32) });
+let training = newTraining();
+let running = true, pace = 1;
+
+const metres = createChart($('chart-metres'), { tell: (v) => `${Math.floor(v)} m`, range: () => [0, goal] });
+const times = createChart($('chart-time'), {
+  tell: (v) => `${v.toFixed(1)} s`,
+  range: (points) => [Math.min(...points.map((p) => p.value)), Math.max(...points.map((p) => p.value))],
+});
+
+function tellBest() {
+  const { best } = training;
+  if (!best) return 'No run is over yet';
+  const run = best.finished
+    ? `${TRAINING.laps} clean laps in ${best.time.toFixed(1)} s`
+    : `${Math.floor(best.metres)} m, ${(best.metres / track.length).toFixed(1)} laps`;
+  return `${run} (generation ${best.generation})`;
+}
+
+let charted = null;
+function showTraining() {
+  const { history, generation, cars } = training;
+  write('generation', String(generation));
+  write('driving', `${training.driving()} of ${cars.length} cars still driving`);
+  if (charted === history.at(-1)) return;
+  charted = history.at(-1);
+  write('best', tellBest());
+  metres(history.map((h) => ({ generation: h.generation, value: h.metres })));
+  times(history.filter((h) => h.finished).map((h) => ({ generation: h.generation, value: h.time })));
+}
+
+$('train').addEventListener('click', () => {
+  running = !running;
+  $('train').textContent = running ? 'Pause' : 'Train';
+});
+$('again').addEventListener('click', () => {
+  if (training.history.length && !window.confirm('Start over with new cars? What these have learnt is lost.')) return;
+  training = newTraining();
+  if (!running) $('train').click();
+});
+for (const id of Object.keys(PACES)) {
+  $(id).addEventListener('click', () => {
+    pace = PACES[id];
+    for (const other of Object.keys(PACES)) $(other).setAttribute('aria-pressed', other === id);
+  });
+}
+
+// --- The page ----------------------------------------------------------------
+
+let learning = true;
+function choose(learn) {
+  learning = learn;
+  owed = 0;
+  $('learn').hidden = !learn;
+  $('drive').hidden = learn;
+  $('mode-learn').setAttribute('aria-pressed', learn);
+  $('mode-drive').setAttribute('aria-pressed', !learn);
+}
+$('mode-learn').addEventListener('click', () => choose(true));
+$('mode-drive').addEventListener('click', () => choose(false));
 
 const gauges = SENSOR_NAMES.map((name) => {
   const row = document.createElement('li');
   row.innerHTML = `<span>${name}</span><span class="distance"></span><span class="bar"><i></i></span>`;
   $('sensors').append(row);
   return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
-});
-
-function restart() { racer = createRacer(track, keyboard); }
-$('restart').addEventListener('click', restart);
-window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) restart();
 });
 
 // The track never changes, so it is painted once for each size of the window.
@@ -556,32 +1030,42 @@ function resize() {
 
 function show() {
   resize();
+  if (learning) showTraining();
+  const leader = learning ? training.leader() : null; // the blue car
+  const racer = leader?.racer ?? mine;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(backdrop, 0, 0);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  if (learning && !$('only-best').checked) drawPack(ctx, training.cars.filter((c) => c !== leader));
   drawRays(ctx, racer);
   drawCar(ctx, racer.car);
 
-  $('speed').textContent = Math.round(Math.abs(racer.car.speed) * 3.6);
+  write('speed', String(Math.round(Math.abs(mine.car.speed) * 3.6)));
   racer.readings.forEach((r, i) => {
     const share = r.distance / racer.sensors.range;
     gauges[i].distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
     gauges[i].bar.style.transform = `scaleX(${share})`;
     gauges[i].bar.style.background = nearness(share);
   });
-  const message = racer.car.crashed ? 'You hit the wall. Press R to go back to the start.' : '';
-  if ($('message').textContent !== message) $('message').textContent = message;
+  const message = !learning && mine.car.crashed ? 'You hit the wall. Press R to go back to the start.' : '';
+  write('message', message);
   $('message').hidden = !message;
 }
 
 let last = performance.now(), owed = 0;
 function frame() {
   const now = performance.now();
-  owed = Math.min(owed + (now - last) / 1000, MOST_CATCH_UP);
+  const passed = Math.min((now - last) / 1000, MOST_CATCH_UP);
   last = now;
-  while (owed >= STEP - 1e-9) { stepRacer(racer, track, STEP); owed -= STEP; }
+  if (!learning) {
+    for (owed += passed; owed >= STEP - 1e-9; owed -= STEP) stepRacer(mine, track, STEP);
+  } else if (running && pace === Infinity) {
+    for (let i = 0; i < MOST_STEPS && performance.now() - now < BUSY; i++) training.step(STEP);
+  } else if (running) {
+    for (owed += passed * pace; owed >= STEP - 1e-9; owed -= STEP) training.step(STEP);
+  }
   show();
   requestAnimationFrame(frame);
 }

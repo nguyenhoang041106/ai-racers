@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sensorAngles, sense } from '../src/sim/sensors.js';
+import { wallGrid } from '../src/sim/walls.js';
 import { createCar } from '../src/sim/car.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
-const ROOM = [ // 40 wide, 20 high, the car stands 10 m from its right wall
+const ROOM = wallGrid([ // 40 wide, 20 high, the car stands 10 m from its right wall
   { ax: -30, ay: -8, bx: 10, by: -8 }, { ax: 10, ay: -8, bx: 10, by: 12 },
   { ax: 10, ay: 12, bx: -30, by: 12 }, { ax: -30, ay: 12, bx: -30, by: -8 },
-];
+]);
 const car = createCar({ x: 0, y: 0, heading: 0 });
 
 test('five sensors spread evenly from full left to full right', () => {
@@ -35,8 +36,8 @@ test('the sensors turn with the car', () => {
 
 test('of two walls in a row the nearer one counts, in whatever order they are listed', () => {
   const near5 = { ax: 5, ay: -1, bx: 5, by: 1 }, far = { ax: 9, ay: -1, bx: 9, by: 1 };
-  near(sense(car, [near5, far], [0], 100)[0].distance, 5);
-  near(sense(car, [far, near5], [0], 100)[0].distance, 5);
+  near(sense(car, wallGrid([near5, far]), [0], 100)[0].distance, 5);
+  near(sense(car, wallGrid([far, near5]), [0], 100)[0].distance, 5);
 });
 
 test('a wall beyond the range is not seen and the reading is the range', () => {

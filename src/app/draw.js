@@ -3,7 +3,7 @@
 import { CAR } from '../sim/car.js';
 
 const COLOURS = {
-  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94',
+  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94', other: '#e4ddc8',
   glass: '#dce8f5', tyre: '#17191c',
 };
 const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
@@ -86,7 +86,8 @@ export function drawRays(ctx, racer) {
   }
 }
 
-export function drawCar(ctx, car) {
+/** @param colour of the body, unless the car is a wreck */
+export function drawCar(ctx, car, colour = COLOURS.car) {
   const l = CAR.length, w = CAR.width;
   const box = (x, y, bw, bh, colour) => { ctx.fillStyle = colour; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh); };
   ctx.save();
@@ -100,7 +101,7 @@ export function drawCar(ctx, car) {
     box(0, 0, 0.9, 0.4, COLOURS.tyre);
     ctx.restore();
   }
-  ctx.fillStyle = car.crashed ? COLOURS.wrecked : COLOURS.car;
+  ctx.fillStyle = car.crashed ? COLOURS.wrecked : colour;
   ctx.beginPath();
   ctx.moveTo(-l / 2, -w * 0.42);
   ctx.lineTo(l * 0.3, -w * 0.42);
@@ -111,5 +112,15 @@ export function drawCar(ctx, car) {
   ctx.fill();
   box(l * 0.12, 0, 0.7, w * 0.62, COLOURS.glass);
   box(-l * 0.3, 0, 0.4, w * 0.56, COLOURS.glass);
+  ctx.restore();
+}
+
+/** The rest of the pack, faint enough to leave the best car in front. */
+export function drawPack(ctx, cars) {
+  ctx.save();
+  for (const { racer, state } of cars) {
+    ctx.globalAlpha = state === 'driving' ? 0.7 : 0.3;
+    drawCar(ctx, racer.car, COLOURS.other);
+  }
   ctx.restore();
 }

@@ -1,30 +1,104 @@
 import { buildTrack } from '../sim/track.js';
 import { createRacer, stepRacer } from '../sim/race.js';
 import { createKeyboard } from '../drivers/keyboard.js';
+import { createTraining, TRAINING } from '../learn/training.js';
 import { firstTrack } from '../data/first-track.js';
-import { drawCar, drawRays, drawTrack, fit, nearness } from './draw.js';
+import { createChart } from './chart.js';
+import { drawCar, drawPack, drawRays, drawTrack, fit, nearness } from './draw.js';
 
 const STEP = 1 / 60;       // seconds of driving in one step of the simulation
-const MOST_CATCH_UP = 0.1; // after a pause the car drives on from where it was
+const MOST_CATCH_UP = 0.1; // after a pause the cars drive on from where they were
+const BUSY = 12;           // milliseconds of each picture for training at full speed
+const MOST_STEPS = 3000;   // and this many steps at most
 const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
+const PACES = { 'pace-1': 1, 'pace-5': 5, 'pace-max': Infinity };
 
 const $ = (id) => document.getElementById(id);
+const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 const canvas = $('view');
 const track = buildTrack(firstTrack);
+const goal = TRAINING.laps * track.length;
+
+// --- You drive ---------------------------------------------------------------
+
 const keyboard = createKeyboard(window);
-let racer = createRacer(track, keyboard);
+let mine = createRacer(track, keyboard);
+
+function restart() { mine = createRacer(track, keyboard); }
+$('restart').addEventListener('click', restart);
+window.addEventListener('keydown', (e) => {
+  if (learning || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
+  restart();
+});
+
+// --- Cars learn --------------------------------------------------------------
+
+const newTraining = () => createTraining(track, { seed: Math.floor(Math.random() * 2 ** 32) });
+let training = newTraining();
+let running = true, pace = 1;
+
+const metres = createChart($('chart-metres'), { tell: (v) => `${Math.floor(v)} m`, range: () => [0, goal] });
+const times = createChart($('chart-time'), {
+  tell: (v) => `${v.toFixed(1)} s`,
+  range: (points) => [Math.min(...points.map((p) => p.value)), Math.max(...points.map((p) => p.value))],
+});
+
+function tellBest() {
+  const { best } = training;
+  if (!best) return 'No run is over yet';
+  const run = best.finished
+    ? `${TRAINING.laps} clean laps in ${best.time.toFixed(1)} s`
+    : `${Math.floor(best.metres)} m, ${(best.metres / track.length).toFixed(1)} laps`;
+  return `${run} (generation ${best.generation})`;
+}
+
+let charted = null;
+function showTraining() {
+  const { history, generation, cars } = training;
+  write('generation', String(generation));
+  write('driving', `${training.driving()} of ${cars.length} cars still driving`);
+  if (charted === history.at(-1)) return;
+  charted = history.at(-1);
+  write('best', tellBest());
+  metres(history.map((h) => ({ generation: h.generation, value: h.metres })));
+  times(history.filter((h) => h.finished).map((h) => ({ generation: h.generation, value: h.time })));
+}
+
+$('train').addEventListener('click', () => {
+  running = !running;
+  $('train').textContent = running ? 'Pause' : 'Train';
+});
+$('again').addEventListener('click', () => {
+  if (training.history.length && !window.confirm('Start over with new cars? What these have learnt is lost.')) return;
+  training = newTraining();
+  if (!running) $('train').click();
+});
+for (const id of Object.keys(PACES)) {
+  $(id).addEventListener('click', () => {
+    pace = PACES[id];
+    for (const other of Object.keys(PACES)) $(other).setAttribute('aria-pressed', other === id);
+  });
+}
+
+// --- The page ----------------------------------------------------------------
+
+let learning = true;
+function choose(learn) {
+  learning = learn;
+  owed = 0;
+  $('learn').hidden = !learn;
+  $('drive').hidden = learn;
+  $('mode-learn').setAttribute('aria-pressed', learn);
+  $('mode-drive').setAttribute('aria-pressed', !learn);
+}
+$('mode-learn').addEventListener('click', () => choose(true));
+$('mode-drive').addEventListener('click', () => choose(false));
 
 const gauges = SENSOR_NAMES.map((name) => {
   const row = document.createElement('li');
   row.innerHTML = `<span>${name}</span><span class="distance"></span><span class="bar"><i></i></span>`;
   $('sensors').append(row);
   return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
-});
-
-function restart() { racer = createRacer(track, keyboard); }
-$('restart').addEventListener('click', restart);
-window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) restart();
 });
 
 // The track never changes, so it is painted once for each size of the window.
@@ -45,32 +119,42 @@ function resize() {
 
 function show() {
   resize();
+  if (learning) showTraining();
+  const leader = learning ? training.leader() : null; // the blue car
+  const racer = leader?.racer ?? mine;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(backdrop, 0, 0);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  if (learning && !$('only-best').checked) drawPack(ctx, training.cars.filter((c) => c !== leader));
   drawRays(ctx, racer);
   drawCar(ctx, racer.car);
 
-  $('speed').textContent = Math.round(Math.abs(racer.car.speed) * 3.6);
+  write('speed', String(Math.round(Math.abs(mine.car.speed) * 3.6)));
   racer.readings.forEach((r, i) => {
     const share = r.distance / racer.sensors.range;
     gauges[i].distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
     gauges[i].bar.style.transform = `scaleX(${share})`;
     gauges[i].bar.style.background = nearness(share);
   });
-  const message = racer.car.crashed ? 'You hit the wall. Press R to go back to the start.' : '';
-  if ($('message').textContent !== message) $('message').textContent = message;
+  const message = !learning && mine.car.crashed ? 'You hit the wall. Press R to go back to the start.' : '';
+  write('message', message);
   $('message').hidden = !message;
 }
 
 let last = performance.now(), owed = 0;
 function frame() {
   const now = performance.now();
-  owed = Math.min(owed + (now - last) / 1000, MOST_CATCH_UP);
+  const passed = Math.min((now - last) / 1000, MOST_CATCH_UP);
   last = now;
-  while (owed >= STEP - 1e-9) { stepRacer(racer, track, STEP); owed -= STEP; }
+  if (!learning) {
+    for (owed += passed; owed >= STEP - 1e-9; owed -= STEP) stepRacer(mine, track, STEP);
+  } else if (running && pace === Infinity) {
+    for (let i = 0; i < MOST_STEPS && performance.now() - now < BUSY; i++) training.step(STEP);
+  } else if (running) {
+    for (owed += passed * pace; owed >= STEP - 1e-9; owed -= STEP) training.step(STEP);
+  }
   show();
   requestAnimationFrame(frame);
 }
