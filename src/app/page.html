@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI racers</title>
+<style>
+/* STYLE */
+</style>
+</head>
+<body>
+<main>
+  <canvas id="view" role="img" aria-label="The track from above, with your car and its five distance sensors"></canvas>
+  <p id="message" role="status" hidden></p>
+</main>
+<aside>
+  <h1>AI racers</h1>
+  <p class="speed"><output id="speed">0</output> km/h</p>
+  <section>
+    <h2>Distance to the wall</h2>
+    <ol id="sensors"></ol>
+  </section>
+  <section>
+    <h2>Drive</h2>
+    <dl>
+      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+    </dl>
+    <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
+  </section>
+</aside>
+<script>
+/* CODE */
+</script>
+</body>
+</html>

@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI racers</title>
+<style>
+:root {
+  --ground: #cfd8c0; --panel: #f7f8f3; --ink: #20261d; --quiet: #5d6657; --line: #d9dfcf;
+  --button: #20261d; --button-ink: #fff;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 272px;
+  background: var(--ground); color: var(--ink);
+  font: 15px/1.45 "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+}
+main { position: relative; min-width: 0; min-height: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#message {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  margin: 0; padding: 12px 18px; border-radius: 6px; width: max-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: #fff; font-size: 17px; text-align: center;
+}
+aside { background: var(--panel); padding: 22px 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+h1 { font-size: 17px; font-weight: 650; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 10px; }
+.speed { margin: -12px 0 0; color: var(--quiet); }
+#speed { font-size: 60px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+#sensors { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+#sensors li { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
+#sensors .distance { font-variant-numeric: tabular-nums; }
+#sensors .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#sensors .bar i { display: block; height: 100%; width: 100%; transform-origin: left; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 18px; align-items: center; }
+dd { margin: 0; }
+kbd {
+  display: inline-block; min-width: 24px; padding: 1px 6px; text-align: center; font: inherit; font-size: 13px;
+  border: 1px solid #b9c1ae; border-bottom-width: 2px; border-radius: 4px; background: #fff;
+}
+button {
+  width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--button); color: var(--button-ink);
+}
+button kbd { margin-left: 6px; background: transparent; border-color: #7b8474; font-weight: 400; }
+button:hover { background: #3a4335; }
+button:focus-visible { outline: 3px solid #2f63d8; outline-offset: 2px; }
+@media (max-width: 760px) {
+  body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="view" role="img" aria-label="The track from above, with your car and its five distance sensors"></canvas>
+  <p id="message" role="status" hidden></p>
+</main>
+<aside>
+  <h1>AI racers</h1>
+  <p class="speed"><output id="speed">0</output> km/h</p>
+  <section>
+    <h2>Distance to the wall</h2>
+    <ol id="sensors"></ol>
+  </section>
+  <section>
+    <h2>Drive</h2>
+    <dl>
+      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+    </dl>
+    <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
+  </section>
+</aside>
+<script>
+'use strict';
+// src/sim/track.js
+const module1 = (() => {
+// Turns a design (points to drive through and a width) into a track: a closed
+// middle line in even steps, an edge on each side, and the walls along them.
+
+const STEP = 2; // metres between two points of the middle line, about
+const FINE = 40; // samples between two design points before evening out
+const SOFTEN = 6; // passes that round off the sharpest part of each bend
+
+const gap = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** A smooth closed curve through all points (centripetal Catmull-Rom, which makes no loops). */
+function smooth(points) {
+  const n = points.length, out = [];
+  const mix = (a, b, ta, tb, t) => ({
+    x: ((tb - t) * a.x + (t - ta) * b.x) / (tb - ta),
+    y: ((tb - t) * a.y + (t - ta) * b.y) / (tb - ta),
+  });
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [-1, 0, 1, 2].map((k) => points[(i + k + n) % n]);
+    const t0 = 0, t1 = t0 + Math.sqrt(gap(p0, p1)), t2 = t1 + Math.sqrt(gap(p1, p2)), t3 = t2 + Math.sqrt(gap(p2, p3));
+    for (let k = 0; k < FINE; k++) {
+      const t = t1 + ((t2 - t1) * k) / FINE;
+      const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
+      out.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
+    }
+  }
+  return out;
+}
+
+/** The same closed curve with its points at equal distances along it. */
+function even(curve) {
+  const at = [0];
+  curve.forEach((p, i) => at.push(at[i] + gap(p, curve[(i + 1) % curve.length])));
+  const length = at.at(-1), count = Math.round(length / STEP);
+  const line = [];
+  for (let k = 0, i = 0; k < count; k++) {
+    const d = (k * length) / count;
+    while (at[i + 1] <= d) i++;
+    const a = curve[i], b = curve[(i + 1) % curve.length], share = (d - at[i]) / (at[i + 1] - at[i]);
+    line.push({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+  }
+  return { line, length };
+}
+
+/** Moves each point towards its neighbours, which takes the peaks out of the bends. */
+function soften(line) {
+  const n = line.length;
+  return line.map((p, i) => {
+    const a = line[(i - 1 + n) % n], b = line[(i + 1) % n];
+    return { x: (a.x + 2 * p.x + b.x) / 4, y: (a.y + 2 * p.y + b.y) / 4 };
+  });
+}
+
+const wallsAlong = (edge) => edge.map((a, i) => {
+  const b = edge[(i + 1) % edge.length];
+  return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
+});
+
+function buildTrack({ points, width }) {
+  let { line } = even(smooth(points.map(([x, y]) => ({ x, y }))));
+  for (let i = 0; i < SOFTEN; i++) line = soften(line);
+  const { line: centre, length } = even(line);
+  const n = centre.length;
+  const headings = centre.map((_, i) => {
+    const before = centre[(i - 1 + n) % n], after = centre[(i + 1) % n];
+    return Math.atan2(after.y - before.y, after.x - before.x);
+  });
+  const edge = (offset) => centre.map((p, i) => ({
+    x: p.x - Math.sin(headings[i]) * offset,
+    y: p.y + Math.cos(headings[i]) * offset,
+  }));
+  const left = edge(-width / 2), right = edge(width / 2);
+  return {
+    width, length, centre, left, right,
+    walls: [...wallsAlong(left), ...wallsAlong(right)],
+    start: { ...centre[0], heading: headings[0] },
+  };
+}
+return { buildTrack };
+})();
+
+// src/sim/car.js
+const module2 = (() => {
+// How the car moves. Metres, seconds and radians. The y axis points down, as
+// on the screen, so a growing heading turns the car clockwise: to its right.
+// Whoever drives gives { throttle, steer }, both from -1 to 1: a negative
+// throttle brakes and, from a standstill, reverses; a positive steer goes right.
+
+const CAR = {
+  length: 4.2,
+  width: 2,
+  wheelbase: 2.6,
+  topSpeed: 30,        // m/s, 108 km/h
+  reverseSpeed: 5,
+  acceleration: 9,     // m/s2 at full throttle from rest
+  braking: 16,
+  rolling: 0.6,        // slows a rolling car at any speed
+  maxSteer: 0.6,       // angle of the front wheels at full lock
+  steerRate: 4,        // rad/s, how fast the wheels turn
+  grip: 14,            // m/s2, the most the tyres can push the car sideways
+};
+// Air resistance grows with the square of the speed and uses up the whole
+// engine at top speed.
+const DRAG = (CAR.acceleration - CAR.rolling) / CAR.topSpeed ** 2;
+
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+
+function createCar({ x, y, heading }) {
+  return { x, y, heading, speed: 0, steer: 0, crashed: false };
+}
+
+function nextSpeed(speed, throttle, dt) {
+  const slowing = (throttle * speed < 0 ? CAR.braking * Math.abs(throttle) : 0)
+    + CAR.rolling + DRAG * speed * speed;
+  if (throttle * speed < 0 || throttle === 0) {
+    // Brakes and resistance can only stop the car, never push it back.
+    return Math.sign(speed) * Math.max(0, Math.abs(speed) - slowing * dt);
+  }
+  const way = Math.sign(throttle);
+  const pushed = Math.max(0, Math.abs(speed) + (CAR.acceleration * Math.abs(throttle) - slowing) * dt);
+  return way * Math.min(pushed, way > 0 ? CAR.topSpeed : CAR.reverseSpeed);
+}
+
+/** Moves the car on by dt seconds. */
+function moveCar(car, controls, dt) {
+  if (car.crashed) return;
+  const throttle = clamp(controls.throttle, -1, 1);
+  const wanted = clamp(controls.steer, -1, 1) * CAR.maxSteer;
+  car.steer += clamp(wanted - car.steer, -CAR.steerRate * dt, CAR.steerRate * dt);
+  car.speed = nextSpeed(car.speed, throttle, dt);
+  if (car.speed === 0) { car.speed = 0; return; } // also turns -0 into 0
+
+  // The car follows its front wheels, unless that needs more grip than there is.
+  const most = CAR.grip / Math.abs(car.speed);
+  const turn = clamp((car.speed / CAR.wheelbase) * Math.tan(car.steer), -most, most);
+  const middle = car.heading + (turn * dt) / 2;
+  car.x += Math.cos(middle) * car.speed * dt;
+  car.y += Math.sin(middle) * car.speed * dt;
+  car.heading += turn * dt;
+}
+
+/** The corners of the car's body, in order around it, starting front left. */
+function carCorners({ x, y, heading }) {
+  const c = Math.cos(heading), s = Math.sin(heading);
+  const l = CAR.length / 2, w = CAR.width / 2;
+  return [[l, -w], [l, w], [-l, w], [-l, -w]].map(([a, b]) => ({ x: x + a * c - b * s, y: y + a * s + b * c }));
+}
+return { CAR, createCar, moveCar, carCorners };
+})();
+
+// src/sim/geometry.js
+const module3 = (() => {
+// Lines and rays. A wall is a straight piece { ax, ay, bx, by }.
+
+/**
+ * How far along a ray a wall is met, or Infinity when it is missed.
+ * (dx, dy) must have length 1. The ends of the wall belong to it, so a ray
+ * cannot slip through the point where two walls join.
+ */
+function raySegment(ox, oy, dx, dy, wall) {
+  const ex = wall.bx - wall.ax, ey = wall.by - wall.ay;
+  const cross = dx * ey - dy * ex;
+  if (cross === 0) return Infinity;
+  const wx = wall.ax - ox, wy = wall.ay - oy;
+  const along = (wx * ey - wy * ex) / cross;
+  const share = (wx * dy - wy * dx) / cross;
+  return along >= 0 && share >= 0 && share <= 1 ? along : Infinity;
+}
+
+const side = (ax, ay, bx, by, px, py) => Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
+const inBox = (ax, ay, bx, by, px, py) =>
+  px >= Math.min(ax, bx) && px <= Math.max(ax, bx) && py >= Math.min(ay, by) && py <= Math.max(ay, by);
+
+/** Whether segment a-b and segment c-d share a point. Touching counts. */
+function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+  const c = side(ax, ay, bx, by, cx, cy), d = side(ax, ay, bx, by, dx, dy);
+  const a = side(cx, cy, dx, dy, ax, ay), b = side(cx, cy, dx, dy, bx, by);
+  if (c * d < 0 && a * b < 0) return true;
+  return (c === 0 && inBox(ax, ay, bx, by, cx, cy)) || (d === 0 && inBox(ax, ay, bx, by, dx, dy))
+    || (a === 0 && inBox(cx, cy, dx, dy, ax, ay)) || (b === 0 && inBox(cx, cy, dx, dy, bx, by));
+}
+return { raySegment, segmentsCross };
+})();
+
+// src/sim/collision.js
+const module4 = (() => {
+const { segmentsCross } = module3;
+const { CAR, carCorners } = module2;
+
+const REACH = Math.hypot(CAR.length, CAR.width) / 2;
+
+const inside = (car, x, y) => {
+  const c = Math.cos(car.heading), s = Math.sin(car.heading), dx = x - car.x, dy = y - car.y;
+  return Math.abs(dx * c + dy * s) <= CAR.length / 2 && Math.abs(dy * c - dx * s) <= CAR.width / 2;
+};
+
+/** Whether any part of the car's body touches a wall. */
+function hitsWall(car, walls) {
+  let corners = null;
+  for (const { ax, ay, bx, by } of walls) {
+    // Most walls are far away: leave those out before the exact test.
+    if (Math.min(ax, bx) > car.x + REACH || Math.max(ax, bx) < car.x - REACH
+      || Math.min(ay, by) > car.y + REACH || Math.max(ay, by) < car.y - REACH) continue;
+    if (inside(car, ax, ay)) return true;
+    corners ??= carCorners(car);
+    for (let i = 0; i < 4; i++) {
+      const p = corners[i], q = corners[(i + 1) % 4];
+      if (segmentsCross(p.x, p.y, q.x, q.y, ax, ay, bx, by)) return true;
+    }
+  }
+  return false;
+}
+return { hitsWall };
+})();
+
+// src/sim/sensors.js
+const module5 = (() => {
+const { raySegment } = module3;
+
+/** Directions for `count` sensors, spread evenly over `spread` radians, left to right. */
+function sensorAngles(count, spread) {
+  if (count === 1) return [0];
+  return Array.from({ length: count }, (_, i) => spread * (i / (count - 1) - 0.5));
+}
+
+/**
+ * Fires one ray from the middle of the car in each direction.
+ * @returns for each: distance to the nearest wall (at most `range`), whether
+ * there was one within range, and the point where the ray ends
+ */
+function sense(car, walls, angles, range) {
+  return angles.map((angle) => {
+    const dx = Math.cos(car.heading + angle), dy = Math.sin(car.heading + angle);
+    let distance = Infinity;
+    for (const wall of walls) distance = Math.min(distance, raySegment(car.x, car.y, dx, dy, wall));
+    const hit = distance <= range;
+    if (!hit) distance = range;
+    return { angle, distance, hit, x: car.x + dx * distance, y: car.y + dy * distance };
+  });
+}
+return { sensorAngles, sense };
+})();
+
+// src/sim/race.js
+const module6 = (() => {
+// Puts a driver into a car. A driver is any function from what it can see,
+// { readings, speed }, to { throttle, steer }: the keyboard now, a brain later.
+const { createCar, moveCar } = module2;
+const { hitsWall } = module4;
+const { sense, sensorAngles } = module5;
+
+const SENSORS = { angles: sensorAngles(5, Math.PI), range: 60 };
+
+function createRacer(track, driver, sensors = SENSORS) {
+  const car = createCar(track.start);
+  return { car, driver, sensors, readings: sense(car, track.walls, sensors.angles, sensors.range) };
+}
+
+/** One step of the simulation for one car: look, decide, move, check the walls. */
+function stepRacer(racer, track, dt) {
+  const { car, sensors } = racer;
+  if (car.crashed) return;
+  moveCar(car, racer.driver({ readings: racer.readings, speed: car.speed }), dt);
+  if (hitsWall(car, track.walls)) { car.crashed = true; car.speed = 0; }
+  racer.readings = sense(car, track.walls, sensors.angles, sensors.range);
+}
+return { SENSORS, createRacer, stepRacer };
+})();
+
+// src/drivers/keyboard.js
+const module7 = (() => {
+// The human driver: turns held arrow keys into controls.
+const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+function createKeyboard(target) {
+  const held = new Set();
+  target.addEventListener('keydown', (e) => {
+    if (!KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    held.add(e.key);
+    e.preventDefault();
+  });
+  target.addEventListener('keyup', (e) => held.delete(e.key));
+  // A key let go while another window is in front is never reported here.
+  target.addEventListener('blur', () => held.clear());
+  return () => ({
+    throttle: held.has('ArrowUp') - held.has('ArrowDown'),
+    steer: held.has('ArrowRight') - held.has('ArrowLeft'),
+  });
+}
+return { createKeyboard };
+})();
+
+// src/data/first-track.js
+const module8 = (() => {
+// The first track, drawn by hand. Metres; y grows downwards. The car starts at
+// the first point and drives through the others in order.
+const firstTrack = {
+  name: 'First track',
+  ground: { width: 200, height: 125 },
+  width: 12,
+  points: [
+    [84, 108], [50, 108], [22, 98], [13, 74], [28, 59], [46, 51], [52, 39], [48, 27], [53, 17], [67, 12], [85, 21],
+    [93, 46], [112, 57], [128, 40], [138, 18], [166, 14], [186, 32], [180, 54], [162, 64],
+    [158, 75], [165, 84], [166, 95], [156, 105], [140, 109], [116, 108],
+  ],
+};
+return { firstTrack };
+})();
+
+// src/app/draw.js
+const module9 = (() => {
+// Everything that is painted on the canvas. The canvas is scaled so that one
+// unit is one metre of the ground.
+const { CAR } = module2;
+
+const COLOURS = {
+  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94',
+  glass: '#dce8f5', tyre: '#17191c',
+};
+const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
+
+/** Near walls orange, far ones pale, readable on the asphalt and in the side panel. */
+function nearness(share) {
+  const near = [255, 98, 46], far = [242, 193, 78];
+  const s = Math.min(1, share * 1.6);
+  return `rgb(${near.map((v, i) => Math.round(v + (far[i] - v) * s)).join(', ')})`;
+}
+
+/** The scale and offset that show the whole ground, centred, in width x height. */
+function fit(ground, width, height) {
+  const scale = Math.min(width / ground.width, height / ground.height);
+  return { scale, x: (width - ground.width * scale) / 2, y: (height - ground.height * scale) / 2 };
+}
+
+const trace = (ctx, line, closed) => {
+  ctx.beginPath();
+  line.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  if (closed) ctx.closePath();
+};
+
+function drawKerbs(ctx, track) {
+  const n = track.centre.length;
+  const at = (line, i) => line[(i + n) % n];
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < n; i++) {
+    const a = at(track.centre, i - 2), b = at(track.centre, i), c = at(track.centre, i + 2);
+    const turn = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x);
+    const bend = Math.atan2(Math.sin(turn), Math.cos(turn)) / Math.hypot(c.x - b.x, c.y - b.y);
+    if (Math.abs(bend) < 1 / KERB_RADIUS) continue;
+    const inner = bend > 0 ? track.right : track.left; // the kerb lies on the inside
+    ctx.strokeStyle = i % 2 ? COLOURS.kerb : COLOURS.line;
+    trace(ctx, [at(inner, i), at(inner, i + 1)], false);
+    ctx.stroke();
+  }
+}
+
+function drawStart(ctx, track) {
+  const { start, width } = track, squares = 8, size = width / squares;
+  ctx.save();
+  ctx.translate(start.x, start.y);
+  ctx.rotate(start.heading);
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < squares; i++) {
+      ctx.fillStyle = (row + i) % 2 ? COLOURS.tyre : COLOURS.line;
+      ctx.fillRect(CAR.length / 2 + 0.6 + row * size, -width / 2 + i * size, size, size);
+    }
+  }
+  ctx.restore();
+}
+
+function drawTrack(ctx, track) {
+  // One thick line along the middle.
+  trace(ctx, track.centre, true);
+  ctx.strokeStyle = COLOURS.asphalt;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = track.width;
+  ctx.stroke();
+  drawStart(ctx, track);
+  ctx.strokeStyle = COLOURS.line;
+  ctx.lineWidth = 0.5;
+  for (const edge of [track.left, track.right]) { trace(ctx, edge, true); ctx.stroke(); }
+  drawKerbs(ctx, track);
+}
+
+function drawRays(ctx, racer) {
+  const { car, readings, sensors } = racer;
+  ctx.lineWidth = 0.35;
+  for (const r of readings) {
+    ctx.strokeStyle = ctx.fillStyle = nearness(r.distance / sensors.range);
+    trace(ctx, [car, r], false);
+    ctx.stroke();
+    if (!r.hit) continue;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, 0.9, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+
+function drawCar(ctx, car) {
+  const l = CAR.length, w = CAR.width;
+  const box = (x, y, bw, bh, colour) => { ctx.fillStyle = colour; ctx.fillRect(x - bw / 2, y - bh / 2, bw, bh); };
+  ctx.save();
+  ctx.translate(car.x, car.y);
+  ctx.rotate(car.heading);
+  for (const side of [-1, 1]) {
+    box(-CAR.wheelbase / 2, side * w * 0.46, 0.9, 0.4, COLOURS.tyre);
+    ctx.save();
+    ctx.translate(CAR.wheelbase / 2, side * w * 0.46);
+    ctx.rotate(car.steer);
+    box(0, 0, 0.9, 0.4, COLOURS.tyre);
+    ctx.restore();
+  }
+  ctx.fillStyle = car.crashed ? COLOURS.wrecked : COLOURS.car;
+  ctx.beginPath();
+  ctx.moveTo(-l / 2, -w * 0.42);
+  ctx.lineTo(l * 0.3, -w * 0.42);
+  ctx.quadraticCurveTo(l / 2, -w * 0.36, l / 2, 0);
+  ctx.quadraticCurveTo(l / 2, w * 0.36, l * 0.3, w * 0.42);
+  ctx.lineTo(-l / 2, w * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  box(l * 0.12, 0, 0.7, w * 0.62, COLOURS.glass);
+  box(-l * 0.3, 0, 0.4, w * 0.56, COLOURS.glass);
+  ctx.restore();
+}
+return { nearness, fit, drawTrack, drawRays, drawCar };
+})();
+
+// src/app/main.js
+const module10 = (() => {
+const { buildTrack } = module1;
+const { createRacer, stepRacer } = module6;
+const { createKeyboard } = module7;
+const { firstTrack } = module8;
+const { drawCar, drawRays, drawTrack, fit, nearness } = module9;
+
+const STEP = 1 / 60;       // seconds of driving in one step of the simulation
+const MOST_CATCH_UP = 0.1; // after a pause the car drives on from where it was
+const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('view');
+const track = buildTrack(firstTrack);
+const keyboard = createKeyboard(window);
+let racer = createRacer(track, keyboard);
+
+const gauges = SENSOR_NAMES.map((name) => {
+  const row = document.createElement('li');
+  row.innerHTML = `<span>${name}</span><span class="distance"></span><span class="bar"><i></i></span>`;
+  $('sensors').append(row);
+  return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
+});
+
+function restart() { racer = createRacer(track, keyboard); }
+$('restart').addEventListener('click', restart);
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) restart();
+});
+
+// The track never changes, so it is painted once for each size of the window.
+const backdrop = document.createElement('canvas');
+let view = null;
+function resize() {
+  const { width, height } = canvas.getBoundingClientRect();
+  const sharp = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(width * sharp)), h = Math.max(1, Math.round(height * sharp));
+  if (view && canvas.width === w && canvas.height === h) return;
+  canvas.width = backdrop.width = w;
+  canvas.height = backdrop.height = h;
+  view = fit(firstTrack.ground, w, h);
+  const ctx = backdrop.getContext('2d');
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  drawTrack(ctx, track);
+}
+
+function show() {
+  resize();
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(backdrop, 0, 0);
+  ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+  drawRays(ctx, racer);
+  drawCar(ctx, racer.car);
+
+  $('speed').textContent = Math.round(Math.abs(racer.car.speed) * 3.6);
+  racer.readings.forEach((r, i) => {
+    const share = r.distance / racer.sensors.range;
+    gauges[i].distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
+    gauges[i].bar.style.transform = `scaleX(${share})`;
+    gauges[i].bar.style.background = nearness(share);
+  });
+  const message = racer.car.crashed ? 'You hit the wall. Press R to go back to the start.' : '';
+  if ($('message').textContent !== message) $('message').textContent = message;
+  $('message').hidden = !message;
+}
+
+let last = performance.now(), owed = 0;
+function frame() {
+  const now = performance.now();
+  owed = Math.min(owed + (now - last) / 1000, MOST_CATCH_UP);
+  last = now;
+  while (owed >= STEP - 1e-9) { stepRacer(racer, track, STEP); owed -= STEP; }
+  show();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+return {  };
+})();
+
+</script>
+</body>
+</html>

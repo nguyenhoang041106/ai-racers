@@ -1,0 +1,45 @@
+:root {
+  --ground: #cfd8c0; --panel: #f7f8f3; --ink: #20261d; --quiet: #5d6657; --line: #d9dfcf;
+  --button: #20261d; --button-ink: #fff;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 272px;
+  background: var(--ground); color: var(--ink);
+  font: 15px/1.45 "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+}
+main { position: relative; min-width: 0; min-height: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#message {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  margin: 0; padding: 12px 18px; border-radius: 6px; width: max-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: #fff; font-size: 17px; text-align: center;
+}
+aside { background: var(--panel); padding: 22px 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 26px; }
+h1 { font-size: 17px; font-weight: 650; margin: 0; }
+h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 10px; }
+.speed { margin: -12px 0 0; color: var(--quiet); }
+#speed { font-size: 60px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+#sensors { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+#sensors li { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
+#sensors .distance { font-variant-numeric: tabular-nums; }
+#sensors .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#sensors .bar i { display: block; height: 100%; width: 100%; transform-origin: left; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 18px; align-items: center; }
+dd { margin: 0; }
+kbd {
+  display: inline-block; min-width: 24px; padding: 1px 6px; text-align: center; font: inherit; font-size: 13px;
+  border: 1px solid #b9c1ae; border-bottom-width: 2px; border-radius: 4px; background: #fff;
+}
+button {
+  width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--button); color: var(--button-ink);
+}
+button kbd { margin-left: 6px; background: transparent; border-color: #7b8474; font-weight: 400; }
+button:hover { background: #3a4335; }
+button:focus-visible { outline: 3px solid #2f63d8; outline-offset: 2px; }
+@media (max-width: 760px) {
+  body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
+}
