@@ -1,6 +1,6 @@
 // A track as the user keeps it: { name, width, points }. What comes from a
 // file or from the browser's storage may hold anything, so it is looked over.
-import { LIMITS } from '../sim/check-track.js';
+import { canBuild, LIMITS } from '../sim/check-track.js';
 
 const LONGEST_NAME = 40;
 const FURTHEST = 1000; // metres
@@ -14,7 +14,7 @@ const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => Numb
 export function readDesign(value) {
   const { name, width, points } = value ?? {};
   if (typeof name !== 'string' || !Number.isFinite(width) || width < LIMITS.narrowest || width > LIMITS.widest) return null;
-  if (!Array.isArray(points) || points.length < LIMITS.fewest || points.length > LIMITS.most || !points.every(isPoint)) return null;
+  if (!Array.isArray(points) || points.length < LIMITS.fewest || points.length > LIMITS.most || !points.every(isPoint) || !canBuild(points)) return null;
   return { name: tidyName(name), width, points: points.map((p) => [...p]) };
 }
 

@@ -163,3 +163,31 @@ test('a point cannot be dragged off the ground', () => {
   drag(e, [100, 25], [100, -500]);
   assert.ok(e.design().points[1][1] >= 0);
 });
+
+test('a stroke that is too short is told, until the next try', () => {
+  const e = createEditor(ground);
+  drag(e, [50, 50], [70, 50]);
+  assert.equal(e.missed, true);
+  e.press(60, 60, REACH);
+  assert.equal(e.missed, false);
+});
+
+test('one slide of the width control is one act to undo', () => {
+  const e = createEditor(ground, OVAL);
+  for (const w of [11.5, 11, 10.5]) e.setWidth(w);
+  e.undo();
+  assert.equal(e.design().width, 12);
+  assert.equal(e.canUndo, false);
+  e.setWidth(11);
+  drag(e, [100, 25], [100, 28]);
+  e.setWidth(10);
+  e.undo();
+  assert.equal(e.design().width, 11);
+});
+
+test('the width chosen before drawing is the width of the drawn track', () => {
+  const e = createEditor(ground);
+  e.setWidth(9);
+  draw(e, loop());
+  assert.equal(e.track.width, 9);
+});

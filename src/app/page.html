@@ -16,7 +16,52 @@
 </main>
 <aside>
   <h1>AI racers</h1>
-  <div class="choice" role="group" aria-label="Who drives">
+  <section id="tracks">
+    <h2><label for="track">Track</label></h2>
+    <select id="track"></select>
+    <p id="track-size" class="quiet"></p>
+    <div class="row">
+      <button id="new-track" type="button" class="plain">Draw new</button>
+      <button id="edit-track" type="button" class="plain">Change</button>
+    </div>
+    <div class="row">
+      <button id="save-file" type="button" class="plain">Save to file</button>
+      <button id="open-file" type="button" class="plain">Open file</button>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <p id="track-note" role="status"></p>
+  </section>
+  <div id="editor" hidden>
+    <section>
+      <h2><label for="name">Name of the track</label></h2>
+      <input id="name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      <p id="hint" class="quiet"></p>
+      <p id="problems" role="status"></p>
+    </section>
+    <section>
+      <h2><label for="width">Width</label> <output id="width-value"></output></h2>
+      <input id="width" type="range" step="0.5">
+    </section>
+    <section>
+      <div class="row">
+        <button id="undo" type="button" class="plain">Undo</button>
+        <button id="clear" type="button" class="plain">Draw again</button>
+      </div>
+      <div class="row">
+        <button id="remove-point" type="button" class="plain">Remove point</button>
+        <button id="start-here" type="button" class="plain">Start here</button>
+      </div>
+      <button id="reverse" type="button" class="plain">Turn the direction round</button>
+    </section>
+    <section>
+      <div class="row">
+        <button id="save" type="button">Save</button>
+        <button id="cancel" type="button" class="plain">Cancel</button>
+      </div>
+      <button id="delete-track" type="button" class="plain">Delete this track</button>
+    </section>
+  </div>
+  <div id="modes" class="choice" role="group" aria-label="Who drives">
     <button id="mode-learn" type="button" aria-pressed="true">Cars learn</button>
     <button id="mode-drive" type="button" aria-pressed="false">You drive</button>
   </div>
@@ -67,7 +112,7 @@
       <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
     </section>
   </div>
-  <section>
+  <section id="sees">
     <h2>What the blue car sees</h2>
     <ol id="sensors"></ol>
   </section>

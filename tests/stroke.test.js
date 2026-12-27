@@ -57,3 +57,18 @@ test('a click or a short scratch is no track', () => {
 test('the points are plain numbers with one decimal, fit for a file', () => {
   for (const p of make(loop())) for (const v of p) assert.equal(v, Math.round(v * 10) / 10);
 });
+
+test('drawing on past the start, or crossing the own beginning, closes at the nearest place', () => {
+  const full = loop([[3, 0.1]]), again = full.slice(0, 18);
+  const crossing = Array.from({ length: 12 }, (_, i) => ({ x: full[0].x + 4 - i, y: full[0].y + 6 + i }));
+  for (const [how, stroke] of [
+    ['on the same line', [...full, ...again]],
+    ['3 m beside it', [...full, ...again.map((p) => ({ x: p.x + 3, y: p.y }))]],
+    ['across the first stretch', [...full.slice(0, 232), ...crossing]],
+  ]) {
+    const points = make(stroke), { track, problems: found } = checkTrack({ points, width: 12 }, ground);
+    assert.deepEqual(found, [], how);
+    const off = Math.max(...full.map((p) => nearest(track.centre, p.x, p.y)));
+    assert.ok(off < 5, `${how}: the track is up to ${off.toFixed(1)} m off the drawing`);
+  }
+});

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { createKeyboard } from '../src/drivers/keyboard.js';
 
 const setup = () => {
@@ -60,4 +61,16 @@ test('arrows pressed with Alt, Ctrl or Cmd are left to the browser', () => {
   const k = setup();
   assert.equal(k.down('ArrowLeft', { altKey: true }).defaultPrevented, false);
   assert.equal(k.drive().steer, 0);
+});
+
+test('arrow keys pressed in a field or a list belong to that field', () => {
+  const { window } = new JSDOM('<input id="name"><select id="list"></select><button id="go">Go</button>');
+  const drive = createKeyboard(window);
+  const press = (id) => {
+    const e = new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+    window.document.getElementById(id).dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  assert.deepEqual([press('name'), press('list'), drive({}).throttle], [false, false, 0]);
+  assert.deepEqual([press('go'), drive({}).throttle], [true, 1]);
 });

@@ -132,3 +132,7 @@ test('names are trimmed, cut to a sensible length, and never empty', () => {
   assert.equal(readDesign({ ...OVAL, name: 'x'.repeat(99) }).name.length, 40);
   assert.equal(readDesign({ ...OVAL, name: '   ' }).name, 'Track');
 });
+
+test('points that lie on one spot are no design, for nothing can be built from them', () => {
+  assert.equal(readDesign({ ...OVAL, points: Array(9).fill([50, 50]) }), null);
+});

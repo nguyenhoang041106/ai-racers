@@ -4,7 +4,7 @@ import { CAR } from '../sim/car.js';
 
 const COLOURS = {
   asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94', other: '#e4ddc8',
-  glass: '#dce8f5', tyre: '#17191c',
+  glass: '#dce8f5', tyre: '#17191c', edge: '#8d9a7c',
 };
 const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
 
@@ -121,6 +121,65 @@ export function drawPack(ctx, cars) {
   for (const { racer, state } of cars) {
     ctx.globalAlpha = state === 'driving' ? 0.7 : 0.3;
     drawCar(ctx, racer.car, COLOURS.other);
+  }
+  ctx.restore();
+}
+
+/** Small arrows on the asphalt that show which way the cars go. */
+function drawDirection(ctx, { centre }) {
+  const apart = 15, size = 1.6; // points of the line, metres
+  ctx.strokeStyle = COLOURS.line;
+  ctx.lineWidth = 0.6;
+  for (let i = apart; i < centre.length - apart / 2; i += apart) {
+    const a = centre[i], b = centre[i + 1] ?? centre[0], heading = Math.atan2(b.y - a.y, b.x - a.x);
+    const back = (side) => ({ x: a.x - size * Math.cos(heading + side * 0.8), y: a.y - size * Math.sin(heading + side * 0.8) });
+    trace(ctx, [back(1), a, back(-1)], false);
+    ctx.stroke();
+  }
+}
+
+/** @param pixel the size of one pixel of the window in metres, so that points are always easy to see */
+export function drawEditor(ctx, editor, ground, pixel) {
+  const ring = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); };
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = COLOURS.edge;
+  ctx.lineWidth = pixel;
+  ctx.setLineDash([6 * pixel, 6 * pixel]);
+  ctx.strokeRect(pixel, pixel, ground.width - 2 * pixel, ground.height - 2 * pixel);
+  ctx.setLineDash([]);
+
+  if (editor.stroke) {
+    trace(ctx, editor.stroke, false);
+    ctx.strokeStyle = COLOURS.asphalt;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = editor.width;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = COLOURS.line;
+    ctx.lineWidth = 2 * pixel;
+    ctx.stroke();
+  }
+  if (editor.track) {
+    drawTrack(ctx, editor.track);
+    drawDirection(ctx, editor.track);
+  }
+  editor.points.forEach(([x, y], i) => {
+    const chosen = i === editor.selected;
+    ring(x, y, (chosen ? 8 : 5.5) * pixel);
+    ctx.fillStyle = chosen ? COLOURS.car : COLOURS.line;
+    ctx.strokeStyle = chosen ? COLOURS.line : COLOURS.tyre;
+    ctx.lineWidth = 2 * pixel;
+    ctx.fill();
+    ctx.stroke();
+  });
+  for (const { x, y } of editor.problems.flatMap((p) => p.places)) {
+    ring(x, y, editor.width * 0.75);
+    for (const [colour, w] of [[COLOURS.line, 7], [COLOURS.kerb, 4]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = w * pixel;
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }

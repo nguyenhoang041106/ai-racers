@@ -10,13 +10,14 @@ const gap = (p, x, y) => Math.hypot(p[0] - x, p[1] - y);
 export function createEditor(ground, design = { width: firstTrack.width, points: [] }) {
   let { width } = design, points = design.points.map((p) => [...p]);
   let selected = null, stroke = null, held = null;
-  let checked = null;
+  let checked = null, missed = false, sliding = false;
   const past = [];
 
   const check = () => { checked = points.length ? checkTrack({ points, width }, ground) : { track: null, problems: [] }; };
   const snapshot = () => ({ width, points: points.map((p) => [...p]) });
   /** Carries out one act that undo takes back as a whole. */
   function act(change) {
+    sliding = false;
     past.push(snapshot());
     change();
     check();
@@ -45,12 +46,15 @@ export function createEditor(ground, design = { width: firstTrack.width, points:
     get track() { return checked.track; },
     get problems() { return checked.problems; },
     get ready() { return Boolean(checked.track) && !checked.problems.length; },
+    /** Whether the last stroke was too short to make a track. */
+    get missed() { return missed; },
     get canUndo() { return past.length > 0; },
     get canRemove() { return selected !== null && points.length > LIMITS.fewest; },
     design: snapshot,
 
     /** @param reach how far from a point still counts as on it */
     press(x, y, reach) {
+      missed = sliding = false;
       if (!points.length) { stroke = [{ x, y }]; return; }
       const near = points.reduce((best, p, i) => (gap(p, x, y) < gap(points[best], x, y) ? i : best), 0);
       selected = gap(points[near], x, y) <= reach ? near : null;
@@ -81,6 +85,7 @@ export function createEditor(ground, design = { width: firstTrack.width, points:
       if (stroke) {
         const drawn = pointsFromStroke(stroke, width, ground);
         stroke = null;
+        missed = !drawn;
         if (drawn) act(() => { points = drawn; });
       }
       if (held && JSON.stringify(held.before) !== JSON.stringify(snapshot())) past.push(held.before);
@@ -95,12 +100,18 @@ export function createEditor(ground, design = { width: firstTrack.width, points:
       act(() => { points = [...points.slice(selected), ...points.slice(0, selected)]; selected = 0; });
     },
     reverse() { act(() => { points = [points[0], ...points.slice(1).reverse()]; selected = null; }); },
-    setWidth(to) { if (to !== width) act(() => { width = to; }); },
+    /** Several changes in a row, as when a slider moves, are one act. */
+    setWidth(to) {
+      if (to === width) return;
+      if (sliding) { width = to; check(); } else act(() => { width = to; });
+      sliding = true;
+    },
     clear() { act(() => { points = []; selected = null; }); },
     undo() {
       if (!past.length) return;
       ({ width, points } = past.pop());
       selected = stroke = held = null;
+      sliding = missed = false;
       check();
     },
   };

@@ -4,7 +4,7 @@ import { buildTrack, designPoints } from './track.js';
 import { wallGrid } from './walls.js';
 
 export const LIMITS = {
-  narrowest: 8, widest: 16, // metres
+  narrowest: 9, widest: 16, // metres
   shortest: 120,            // metres for one lap
   inside: 2,                // the least radius of the inner edge of a bend
   margin: 2,                // metres between the walls and the end of the ground
@@ -54,14 +54,19 @@ function crossings({ walls }) {
   return places;
 }
 
+/** Whether there are enough points, far enough apart, to build anything from them. */
+export function canBuild(points) {
+  const spots = designPoints(points);
+  const around = spots.reduce((sum, p, i) => sum + gap(p, spots[(i + 1) % spots.length]), 0);
+  return spots.length >= LIMITS.fewest && around >= LIMITS.shortest / 4;
+}
+
 /**
  * @returns the built track (null if there is too little to build one), and the
  * problems: each with its kind, a text for the user and the places to mark
  */
 export function checkTrack({ points, width }, ground) {
-  const spots = designPoints(points);
-  const around = spots.reduce((sum, p, i) => sum + gap(p, spots[(i + 1) % spots.length]), 0);
-  if (spots.length < LIMITS.fewest || around < LIMITS.shortest / 4) return { track: null, problems: [problem('short')] };
+  if (!canBuild(points)) return { track: null, problems: [problem('short')] };
 
   const track = buildTrack({ points, width }), problems = [];
   if (track.length < LIMITS.shortest) problems.push(problem('short'));

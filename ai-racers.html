@@ -8,7 +8,7 @@
 <style>
 :root {
   --ground: #cfd8c0; --panel: #f7f8f3; --ink: #20261d; --quiet: #5d6657; --line: #d9dfcf;
-  --button: #20261d; --button-ink: #fff; --car: #2f63d8;
+  --button: #20261d; --button-ink: #fff; --car: #2f63d8; --warning: #a3281f;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -26,7 +26,7 @@ main { position: relative; min-width: 0; min-height: 0; }
   background: var(--ink); color: #fff; font-size: 17px; text-align: center;
 }
 aside { background: var(--panel); padding: 20px 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
-#learn, #drive { display: grid; gap: 22px; }
+#learn, #drive, #editor { display: grid; gap: 22px; }
 section > * + * { margin-top: 10px; }
 h1 { font-size: 17px; font-weight: 650; margin: 0; }
 h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 8px; }
@@ -48,7 +48,17 @@ kbd {
 .row { gap: 8px; }
 .choice { border-radius: 6px; background: var(--line); padding: 3px; }
 label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-input { width: 16px; height: 16px; margin: 0; accent-color: var(--button); }
+input { margin: 0; accent-color: var(--button); }
+input[type="checkbox"] { width: 16px; height: 16px; }
+input[type="range"] { display: block; width: 100%; }
+input[type="text"], select {
+  width: 100%; padding: 8px 10px; border: 1px solid #b9c1ae; border-radius: 6px; font: inherit; background: #fff; color: var(--ink);
+}
+h2 label { display: inline; }
+#width-value { float: right; font-weight: 400; }
+#problems, #track-note { color: var(--warning); white-space: pre-line; overflow-wrap: anywhere; }
+#problems:empty, #track-note:empty { display: none; }
+#view.drawing { cursor: crosshair; touch-action: none; }
 figure { margin: 14px 0 0; font-size: 13px; }
 figure svg { display: block; width: 100%; margin: 4px 0; touch-action: pan-y; }
 figure output { font-variant-numeric: tabular-nums; }
@@ -63,10 +73,13 @@ button kbd { margin-left: 6px; background: transparent; border-color: #7b8474; f
 button:hover { background: #3a4335; }
 button.plain { background: var(--line); color: var(--ink); }
 button.plain:hover { background: #c8d0bc; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:disabled:hover { background: var(--button); }
+button.plain:disabled:hover { background: var(--line); }
 .choice button { padding: 5px 8px; border-radius: 4px; background: none; color: var(--ink); font-weight: 400; }
 .choice button:hover { background: #c8d0bc; }
 .choice button[aria-pressed="true"] { background: #fff; font-weight: 600; }
-button:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
 @media (max-width: 760px) {
   body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
 }
@@ -79,7 +92,52 @@ button:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
 </main>
 <aside>
   <h1>AI racers</h1>
-  <div class="choice" role="group" aria-label="Who drives">
+  <section id="tracks">
+    <h2><label for="track">Track</label></h2>
+    <select id="track"></select>
+    <p id="track-size" class="quiet"></p>
+    <div class="row">
+      <button id="new-track" type="button" class="plain">Draw new</button>
+      <button id="edit-track" type="button" class="plain">Change</button>
+    </div>
+    <div class="row">
+      <button id="save-file" type="button" class="plain">Save to file</button>
+      <button id="open-file" type="button" class="plain">Open file</button>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <p id="track-note" role="status"></p>
+  </section>
+  <div id="editor" hidden>
+    <section>
+      <h2><label for="name">Name of the track</label></h2>
+      <input id="name" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+      <p id="hint" class="quiet"></p>
+      <p id="problems" role="status"></p>
+    </section>
+    <section>
+      <h2><label for="width">Width</label> <output id="width-value"></output></h2>
+      <input id="width" type="range" step="0.5">
+    </section>
+    <section>
+      <div class="row">
+        <button id="undo" type="button" class="plain">Undo</button>
+        <button id="clear" type="button" class="plain">Draw again</button>
+      </div>
+      <div class="row">
+        <button id="remove-point" type="button" class="plain">Remove point</button>
+        <button id="start-here" type="button" class="plain">Start here</button>
+      </div>
+      <button id="reverse" type="button" class="plain">Turn the direction round</button>
+    </section>
+    <section>
+      <div class="row">
+        <button id="save" type="button">Save</button>
+        <button id="cancel" type="button" class="plain">Cancel</button>
+      </div>
+      <button id="delete-track" type="button" class="plain">Delete this track</button>
+    </section>
+  </div>
+  <div id="modes" class="choice" role="group" aria-label="Who drives">
     <button id="mode-learn" type="button" aria-pressed="true">Cars learn</button>
     <button id="mode-drive" type="button" aria-pressed="false">You drive</button>
   </div>
@@ -130,7 +188,7 @@ button:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
       <button id="restart" type="button">Back to the start <kbd>R</kbd></button>
     </section>
   </div>
-  <section>
+  <section id="sees">
     <h2>What the blue car sees</h2>
     <ol id="sensors"></ol>
   </section>
@@ -244,6 +302,8 @@ const STEP = 2; // metres between two points of the middle line, about
 const FINE = 40; // samples between two design points before evening out
 const SOFTEN = 6; // passes that round off the sharpest part of each bend
 
+const TOGETHER = 1; // metres; points closer than this count as one
+
 const gap = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 
 /** A smooth closed curve through all points (centripetal Catmull-Rom, which makes no loops). */
@@ -294,8 +354,16 @@ const wallsAlong = (edge) => edge.map((a, i) => {
   return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
 });
 
+/** The points of a design as { x, y }, without those that lie on top of the one before. */
+function designPoints(points) {
+  const out = [];
+  for (const [x, y] of points) if (!out.length || gap(out.at(-1), { x, y }) >= TOGETHER) out.push({ x, y });
+  while (out.length > 1 && gap(out[0], out.at(-1)) < TOGETHER) out.pop();
+  return out;
+}
+
 function buildTrack({ points, width }) {
-  let { line } = even(smooth(points.map(([x, y]) => ({ x, y }))));
+  let { line } = even(smooth(designPoints(points)));
   for (let i = 0; i < SOFTEN; i++) line = soften(line);
   const { line: centre, length } = even(line);
   const n = centre.length;
@@ -314,11 +382,99 @@ function buildTrack({ points, width }) {
     start: { ...centre[0], heading: headings[0] },
   };
 }
-return { buildTrack };
+return { even, soften, designPoints, buildTrack };
+})();
+
+// src/sim/check-track.js
+const module4 = (() => {
+// Finds what would make a design impossible to drive.
+const { segmentsCross } = module1;
+const { buildTrack, designPoints } = module3;
+const { wallGrid } = module2;
+
+const LIMITS = {
+  narrowest: 9, widest: 16, // metres
+  shortest: 120,            // metres for one lap
+  inside: 2,                // the least radius of the inner edge of a bend
+  margin: 2,                // metres between the walls and the end of the ground
+  fewest: 4, most: 200,     // points
+};
+const TEXTS = {
+  short: `The track is too short. One lap needs at least ${LIMITS.shortest} m.`,
+  outside: 'The track runs off the ground. Move it inwards.',
+  tight: 'A bend is too tight. Move its points apart, or make the track narrower.',
+  crossing: 'The track touches itself. Keep its stretches further apart.',
+};
+const APART = 8; // metres between two places that are marked
+
+const gap = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+const problem = (kind, places = []) => {
+  const kept = [];
+  for (const p of places) if (kept.every((k) => gap(k, p) >= APART)) kept.push({ x: p.x, y: p.y });
+  return { kind, text: TEXTS[kind], places: kept };
+};
+
+/** The points of the middle line where the bend has a smaller radius than allowed. */
+function tightBends({ centre }, radius) {
+  const n = centre.length;
+  return centre.filter((q, i) => {
+    const p = centre[(i - 1 + n) % n], r = centre[(i + 1) % n];
+    const turn = Math.atan2(r.y - q.y, r.x - q.x) - Math.atan2(q.y - p.y, q.x - p.x);
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > gap(q, r) / radius;
+  });
+}
+
+const leastRadius = (width) => width / 2 + LIMITS.inside;
+
+function crossings({ walls }) {
+  const n = walls.length / 2, places = [];
+  const at = new Map(walls.map((w, i) => [w, i]));
+  // Neighbours on the same edge share an end, which is no crossing.
+  const joined = (i, j) => Math.floor(i / n) === Math.floor(j / n) && [1, n - 1].includes(Math.abs(i - j));
+  const grid = wallGrid(walls);
+  walls.forEach((a, i) => {
+    const middle = { x: (a.ax + a.bx) / 2, y: (a.ay + a.by) / 2 };
+    for (const b of grid.near(middle.x, middle.y, gap({ x: a.ax, y: a.ay }, middle))) {
+      const j = at.get(b);
+      if (j <= i || joined(i, j)) continue;
+      if (segmentsCross(a.ax, a.ay, a.bx, a.by, b.ax, b.ay, b.bx, b.by)) places.push(middle);
+    }
+  });
+  return places;
+}
+
+/** Whether there are enough points, far enough apart, to build anything from them. */
+function canBuild(points) {
+  const spots = designPoints(points);
+  const around = spots.reduce((sum, p, i) => sum + gap(p, spots[(i + 1) % spots.length]), 0);
+  return spots.length >= LIMITS.fewest && around >= LIMITS.shortest / 4;
+}
+
+/**
+ * @returns the built track (null if there is too little to build one), and the
+ * problems: each with its kind, a text for the user and the places to mark
+ */
+function checkTrack({ points, width }, ground) {
+  if (!canBuild(points)) return { track: null, problems: [problem('short')] };
+
+  const track = buildTrack({ points, width }), problems = [];
+  if (track.length < LIMITS.shortest) problems.push(problem('short'));
+  const { margin } = LIMITS;
+  const out = [...track.left, ...track.right].filter((p) =>
+    p.x < margin || p.y < margin || p.x > ground.width - margin || p.y > ground.height - margin);
+  if (out.length) problems.push(problem('outside', out));
+  const tight = tightBends(track, leastRadius(width));
+  if (tight.length) problems.push(problem('tight', tight));
+  // A bend that is too tight folds its own inner edge. That is not worth a second remark.
+  const cross = crossings(track).filter((p) => tight.every((t) => gap(t, p) > 2 * width));
+  if (cross.length) problems.push(problem('crossing', cross));
+  return { track, problems };
+}
+return { LIMITS, tightBends, leastRadius, canBuild, checkTrack };
 })();
 
 // src/sim/car.js
-const module4 = (() => {
+const module5 = (() => {
 // How the car moves. Metres, seconds and radians. The y axis points down, as
 // on the screen, so a growing heading turns the car clockwise: to its right.
 // Whoever drives gives { throttle, steer }, both from -1 to 1: a negative
@@ -387,9 +543,9 @@ return { CAR, createCar, moveCar, carCorners };
 })();
 
 // src/sim/collision.js
-const module5 = (() => {
+const module6 = (() => {
 const { segmentsCross } = module1;
-const { CAR, carCorners } = module4;
+const { CAR, carCorners } = module5;
 
 const REACH = Math.hypot(CAR.length, CAR.width) / 2;
 
@@ -418,7 +574,7 @@ return { hitsWall };
 })();
 
 // src/sim/sensors.js
-const module6 = (() => {
+const module7 = (() => {
 /** Directions for `count` sensors, spread evenly over `spread` radians, left to right. */
 function sensorAngles(count, spread) {
   if (count === 1) return [0];
@@ -443,12 +599,12 @@ return { sensorAngles, sense };
 })();
 
 // src/sim/race.js
-const module7 = (() => {
+const module8 = (() => {
 // Puts a driver into a car. A driver is any function from what it can see,
 // { readings, speed }, to { throttle, steer }: the keyboard is one, a brain another.
-const { createCar, moveCar } = module4;
-const { hitsWall } = module5;
-const { sense, sensorAngles } = module6;
+const { createCar, moveCar } = module5;
+const { hitsWall } = module6;
+const { sense, sensorAngles } = module7;
 
 const SENSORS = { angles: sensorAngles(5, Math.PI), range: 60 };
 
@@ -469,14 +625,17 @@ return { SENSORS, createRacer, stepRacer };
 })();
 
 // src/drivers/keyboard.js
-const module8 = (() => {
+const module9 = (() => {
 // The human driver: turns held arrow keys into controls.
 const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+/** Whether the key was pressed in a field or a list, which has its own use for it. */
+const inField = (e) => Boolean(e.target?.matches?.('input:not([type=checkbox]), select'));
 
 function createKeyboard(target) {
   const held = new Set();
   target.addEventListener('keydown', (e) => {
-    if (!KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || inField(e)) return;
     held.add(e.key);
     e.preventDefault();
   });
@@ -488,11 +647,11 @@ function createKeyboard(target) {
     steer: held.has('ArrowRight') - held.has('ArrowLeft'),
   });
 }
-return { createKeyboard };
+return { inField, createKeyboard };
 })();
 
 // src/sim/progress.js
-const module9 = (() => {
+const module10 = (() => {
 // How far a car has come along the track. Driving past the start line goes on
 // counting: one lap is track.length metres. Going backwards counts down.
 
@@ -519,7 +678,7 @@ return { startProgress, followProgress };
 })();
 
 // src/learn/random.js
-const module10 = (() => {
+const module11 = (() => {
 /** Random numbers from 0 up to 1 that are the same again for the same seed (mulberry32). */
 function randomFrom(seed) {
   let state = seed >>> 0;
@@ -538,12 +697,12 @@ return { randomFrom, bell };
 })();
 
 // src/learn/brain.js
-const module11 = (() => {
+const module12 = (() => {
 // A small neural network. `sizes` says how many cells each layer has, from the
 // inputs to the outputs. `weights` holds, for each cell after the first layer,
 // one weight for every cell before it and then its bias.
-const { CAR } = module4;
-const { bell } = module10;
+const { CAR } = module5;
+const { bell } = module11;
 
 const weightCount = (sizes) => sizes.slice(1).reduce((sum, n, i) => sum + n * (sizes[i] + 1), 0);
 
@@ -578,11 +737,11 @@ return { weightCount, randomBrain, think, brainDriver };
 })();
 
 // src/learn/evolve.js
-const module12 = (() => {
+const module13 = (() => {
 // From one generation of brains to the next: the best stay, their children
 // take over most of the pack, and a few newcomers bring in fresh ideas.
-const { bell } = module10;
-const { randomBrain } = module11;
+const { bell } = module11;
+const { randomBrain } = module12;
 
 const EVOLUTION = {
   keep: 4,          // the best brains that go on unchanged
@@ -618,15 +777,15 @@ return { EVOLUTION, firstGeneration, nextGeneration };
 })();
 
 // src/learn/training.js
-const module13 = (() => {
+const module14 = (() => {
 // Lets a whole pack of brains drive, scores each run and breeds the next
 // generation from the best. Nothing here knows about the page: call step()
 // as often as wanted.
-const { createRacer, stepRacer, SENSORS } = module7;
-const { startProgress, followProgress } = module9;
-const { brainDriver } = module11;
-const { firstGeneration, nextGeneration } = module12;
-const { randomFrom } = module10;
+const { createRacer, stepRacer, SENSORS } = module8;
+const { startProgress, followProgress } = module10;
+const { brainDriver } = module12;
+const { firstGeneration, nextGeneration } = module13;
+const { randomFrom } = module11;
 
 const TRAINING = {
   count: 60,        // cars in a generation
@@ -710,7 +869,7 @@ return { TRAINING, createTraining };
 })();
 
 // src/data/first-track.js
-const module14 = (() => {
+const module15 = (() => {
 // The first track, drawn by hand. Metres; y grows downwards. The car starts at
 // the first point and drives through the others in order.
 const firstTrack = {
@@ -726,8 +885,123 @@ const firstTrack = {
 return { firstTrack };
 })();
 
+// src/data/design.js
+const module16 = (() => {
+// A track as the user keeps it: { name, width, points }. What comes from a
+// file or from the browser's storage may hold anything, so it is looked over.
+const { canBuild, LIMITS } = module4;
+
+const LONGEST_NAME = 40;
+const FURTHEST = 1000; // metres
+const KIND = 'ai-racers track';
+
+const tidyName = (name) => name.replace(/\s+/g, ' ').trim().slice(0, LONGEST_NAME).trim() || 'Track';
+
+const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && Math.abs(v) <= FURTHEST);
+
+/** @returns a clean copy, or null if this is no design */
+function readDesign(value) {
+  const { name, width, points } = value ?? {};
+  if (typeof name !== 'string' || !Number.isFinite(width) || width < LIMITS.narrowest || width > LIMITS.widest) return null;
+  if (!Array.isArray(points) || points.length < LIMITS.fewest || points.length > LIMITS.most || !points.every(isPoint) || !canBuild(points)) return null;
+  return { name: tidyName(name), width, points: points.map((p) => [...p]) };
+}
+
+const toFile = ({ name, width, points }) => `${JSON.stringify({ kind: KIND, version: 1, name, width, points })}\n`;
+
+function fromFile(text) {
+  let value = null;
+  try { value = JSON.parse(text); } catch { /* told below */ }
+  const design = readDesign(value);
+  if (!design) throw new Error('This file is not a track made with AI racers.');
+  return design;
+}
+return { tidyName, readDesign, toFile, fromFile };
+})();
+
+// src/data/library.js
+const module17 = (() => {
+// The tracks to choose from: the one that comes with the page and the user's
+// own, which are kept in the browser's storage.
+const { firstTrack } = module15;
+const { readDesign, tidyName } = module16;
+
+const TRACKS = 'ai-racers.tracks', CHOSEN = 'ai-racers.track';
+const FIRST = { id: 'first', own: false, ...firstTrack };
+
+/** @param storage such as localStorage, or null if the browser gives none */
+function createLibrary(storage) {
+  let own = [], chosen = FIRST.id, lasting = Boolean(storage);
+
+  // Read again before each change: another window may have saved in the meantime.
+  function read() {
+    if (!lasting) return;
+    try {
+      const { tracks } = JSON.parse(storage.getItem(TRACKS)) ?? {};
+      own = (Array.isArray(tracks) ? tracks : []).flatMap((t) => {
+        const design = readDesign(t);
+        return design && typeof t.id === 'string' ? [{ id: t.id, own: true, ...design }] : [];
+      });
+    } catch { own = []; }
+  }
+  function keep(key, value) {
+    if (!lasting) return;
+    try { storage.setItem(key, value); } catch { lasting = false; }
+  }
+  const write = () => keep(TRACKS, JSON.stringify({ version: 1, tracks: own.map(({ id, name, width, points }) => ({ id, name, width, points })) }));
+  const list = () => [FIRST, ...own];
+
+  function unique(name, id) {
+    const taken = new Set(list().filter((t) => t.id !== id).map((t) => t.name));
+    let free = name;
+    for (let n = 2; taken.has(free); n++) free = `${name} (${n})`;
+    return free;
+  }
+
+  read();
+  try { chosen = storage?.getItem(CHOSEN) ?? chosen; } catch { lasting = false; }
+
+  return {
+    list,
+    /** Whether the tracks outlast the page. */
+    get lasting() { return lasting; },
+    chosen: () => list().find((t) => t.id === chosen) ?? FIRST,
+    choose(id) { chosen = id; keep(CHOSEN, id); },
+    /** Saves a new track, or a new form of the one with this id. */
+    save(design, id) {
+      read();
+      const at = own.findIndex((t) => t.id === id);
+      const track = { id: at < 0 ? newId(own) : id, own: true, ...design };
+      track.name = unique(tidyName(design.name), track.id);
+      if (at < 0) own.push(track); else own[at] = track;
+      write();
+      return track;
+    },
+    remove(id) {
+      read();
+      own = own.filter((t) => t.id !== id);
+      write();
+    },
+    freeName() {
+      const taken = new Set(list().map((t) => t.name));
+      let n = 1;
+      while (taken.has(`My track ${n}`)) n++;
+      return `My track ${n}`;
+    },
+  };
+}
+
+function newId(own) {
+  const taken = new Set(own.map((t) => t.id));
+  let n = Date.now();
+  while (taken.has(`t${n}`)) n++;
+  return `t${n}`;
+}
+return { createLibrary };
+})();
+
 // src/app/chart.js
-const module15 = (() => {
+const module18 = (() => {
 // A small line chart: one value for each generation. The empty drawing stands
 // in page.html, this fills it in.
 const WIDTH = 228, HEIGHT = 56, EDGE = 5; // as in the viewBox there
@@ -777,14 +1051,14 @@ return { thin, createChart };
 })();
 
 // src/app/draw.js
-const module16 = (() => {
+const module19 = (() => {
 // Everything that is painted on the canvas. The canvas is scaled so that one
 // unit is one metre of the ground.
-const { CAR } = module4;
+const { CAR } = module5;
 
 const COLOURS = {
   asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94', other: '#e4ddc8',
-  glass: '#dce8f5', tyre: '#17191c',
+  glass: '#dce8f5', tyre: '#17191c', edge: '#8d9a7c',
 };
 const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
 
@@ -904,18 +1178,400 @@ function drawPack(ctx, cars) {
   }
   ctx.restore();
 }
-return { nearness, fit, drawTrack, drawRays, drawCar, drawPack };
+
+/** Small arrows on the asphalt that show which way the cars go. */
+function drawDirection(ctx, { centre }) {
+  const apart = 15, size = 1.6; // points of the line, metres
+  ctx.strokeStyle = COLOURS.line;
+  ctx.lineWidth = 0.6;
+  for (let i = apart; i < centre.length - apart / 2; i += apart) {
+    const a = centre[i], b = centre[i + 1] ?? centre[0], heading = Math.atan2(b.y - a.y, b.x - a.x);
+    const back = (side) => ({ x: a.x - size * Math.cos(heading + side * 0.8), y: a.y - size * Math.sin(heading + side * 0.8) });
+    trace(ctx, [back(1), a, back(-1)], false);
+    ctx.stroke();
+  }
+}
+
+/** @param pixel the size of one pixel of the window in metres, so that points are always easy to see */
+function drawEditor(ctx, editor, ground, pixel) {
+  const ring = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); };
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = COLOURS.edge;
+  ctx.lineWidth = pixel;
+  ctx.setLineDash([6 * pixel, 6 * pixel]);
+  ctx.strokeRect(pixel, pixel, ground.width - 2 * pixel, ground.height - 2 * pixel);
+  ctx.setLineDash([]);
+
+  if (editor.stroke) {
+    trace(ctx, editor.stroke, false);
+    ctx.strokeStyle = COLOURS.asphalt;
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = editor.width;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = COLOURS.line;
+    ctx.lineWidth = 2 * pixel;
+    ctx.stroke();
+  }
+  if (editor.track) {
+    drawTrack(ctx, editor.track);
+    drawDirection(ctx, editor.track);
+  }
+  editor.points.forEach(([x, y], i) => {
+    const chosen = i === editor.selected;
+    ring(x, y, (chosen ? 8 : 5.5) * pixel);
+    ctx.fillStyle = chosen ? COLOURS.car : COLOURS.line;
+    ctx.strokeStyle = chosen ? COLOURS.line : COLOURS.tyre;
+    ctx.lineWidth = 2 * pixel;
+    ctx.fill();
+    ctx.stroke();
+  });
+  for (const { x, y } of editor.problems.flatMap((p) => p.places)) {
+    ring(x, y, editor.width * 0.75);
+    for (const [colour, w] of [[COLOURS.line, 7], [COLOURS.kerb, 4]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = w * pixel;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+return { nearness, fit, drawTrack, drawRays, drawCar, drawPack, drawEditor };
+})();
+
+// src/editor/stroke.js
+const module20 = (() => {
+// Turns a line drawn by hand into the points of a track.
+const { buildTrack, even, soften } = module3;
+const { LIMITS, leastRadius, tightBends } = module4;
+
+const SPACING = 15;    // metres between two points of the track, about
+const LEAST_DRAWN = 60; // metres; anything shorter was a click or a slip
+const PASSES = [4, 8, 16, 32, 64, 128, 256]; // of softening, until every bend can be driven
+
+const rounded = (v) => Math.round(v * 10) / 10;
+
+/**
+ * A hand rarely ends exactly where it began: it runs on past the beginning, or
+ * crosses it. Cuts both ends off at the pair of places where they are closest.
+ */
+function trim(path) {
+  const n = path.length, part = Math.floor(n * 0.2);
+  const run = [0];
+  for (let i = 1; i < n; i++) run.push(run[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  let least = Infinity, from = 0, to = n - 1;
+  for (let i = 0; i <= part; i++) {
+    for (let j = n - 1; j >= n - 1 - part; j--) {
+      // Rather a small gap than a long piece of the drawing gone.
+      const cost = Math.hypot(path[i].x - path[j].x, path[i].y - path[j].y) + 0.2 * (run[i] + run[n - 1] - run[j]);
+      if (cost < least) [least, from, to] = [cost, i, j];
+    }
+  }
+  return path.slice(from, to + 1);
+}
+
+/** @returns points like those of a design, or null if the stroke is too short for a track */
+function pointsFromStroke(stroke, width, ground) {
+  const path = stroke.filter((p, i) => !i || p.x !== stroke[i - 1].x || p.y !== stroke[i - 1].y);
+  let drawn = 0;
+  for (let i = 1; i < path.length; i++) drawn += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  if (drawn < LEAST_DRAWN) return null;
+
+  const edge = width / 2 + LIMITS.margin + 1;
+  const into = (v, size) => rounded(Math.min(size - edge, Math.max(edge, v)));
+  let { line, length } = even(trim(path).map((p) => ({ x: into(p.x, ground.width), y: into(p.y, ground.height) })));
+  const count = Math.max(LIMITS.fewest + 2, Math.min(LIMITS.most, Math.round(length / SPACING)));
+  let points = null, done = 0;
+  for (const passes of PASSES) {
+    for (; done < passes; done++) line = soften(line);
+    points = Array.from({ length: count }, (_, i) => {
+      const p = line[Math.floor((i * line.length) / count)];
+      return [into(p.x, ground.width), into(p.y, ground.height)];
+    });
+    if (!tightBends(buildTrack({ points, width }), leastRadius(width)).length) break;
+  }
+  return points;
+}
+return { rounded, pointsFromStroke };
+})();
+
+// src/editor/editor.js
+const module21 = (() => {
+// Drawing and changing a track, without anything of the page. All places are
+// in metres on the ground.
+const { checkTrack, LIMITS } = module4;
+const { firstTrack } = module15;
+const { pointsFromStroke, rounded } = module20;
+
+const gap = (p, x, y) => Math.hypot(p[0] - x, p[1] - y);
+
+/** @param design the track to change; without one the user draws a new one */
+function createEditor(ground, design = { width: firstTrack.width, points: [] }) {
+  let { width } = design, points = design.points.map((p) => [...p]);
+  let selected = null, stroke = null, held = null;
+  let checked = null, missed = false, sliding = false;
+  const past = [];
+
+  const check = () => { checked = points.length ? checkTrack({ points, width }, ground) : { track: null, problems: [] }; };
+  const snapshot = () => ({ width, points: points.map((p) => [...p]) });
+  /** Carries out one act that undo takes back as a whole. */
+  function act(change) {
+    sliding = false;
+    past.push(snapshot());
+    change();
+    check();
+  }
+  const inside = (x, y) => [
+    rounded(Math.min(ground.width, Math.max(0, x))),
+    rounded(Math.min(ground.height, Math.max(0, y))),
+  ];
+
+  /** Where in the order a new point at this place of the middle line belongs. */
+  function orderOf(index) {
+    const { centre } = checked.track;
+    const nearest = ([x, y]) => centre.reduce((best, p, i) =>
+      (Math.hypot(p.x - x, p.y - y) < Math.hypot(centre[best].x - x, centre[best].y - y) ? i : best), 0);
+    const after = points.findIndex((p, i) => i > 0 && nearest(p) > index);
+    return after < 0 ? points.length : after;
+  }
+
+  check();
+  return {
+    get empty() { return !points.length; },
+    get points() { return points; },
+    get width() { return width; },
+    get selected() { return selected; },
+    get stroke() { return stroke; },
+    get track() { return checked.track; },
+    get problems() { return checked.problems; },
+    get ready() { return Boolean(checked.track) && !checked.problems.length; },
+    /** Whether the last stroke was too short to make a track. */
+    get missed() { return missed; },
+    get canUndo() { return past.length > 0; },
+    get canRemove() { return selected !== null && points.length > LIMITS.fewest; },
+    design: snapshot,
+
+    /** @param reach how far from a point still counts as on it */
+    press(x, y, reach) {
+      missed = sliding = false;
+      if (!points.length) { stroke = [{ x, y }]; return; }
+      const near = points.reduce((best, p, i) => (gap(p, x, y) < gap(points[best], x, y) ? i : best), 0);
+      selected = gap(points[near], x, y) <= reach ? near : null;
+      const before = snapshot();
+      if (selected === null && checked.track) {
+        const { centre } = checked.track;
+        const away = (i) => Math.hypot(centre[i].x - x, centre[i].y - y);
+        const at = centre.reduce((best, _, i) => (away(i) < away(best) ? i : best), 0);
+        if (away(at) <= Math.max(reach, width / 2) && points.length < LIMITS.most) {
+          selected = orderOf(at);
+          points.splice(selected, 0, [rounded(centre[at].x), rounded(centre[at].y)]);
+          check();
+        }
+      }
+      if (selected === null) return;
+      const [px, py] = points[selected];
+      held = { before, dx: px - x, dy: py - y };
+    },
+    move(x, y) {
+      if (stroke) { stroke.push({ x, y }); return; }
+      if (!held) return;
+      const to = inside(x + held.dx, y + held.dy), from = points[selected];
+      if (to[0] === from[0] && to[1] === from[1]) return;
+      points[selected] = to;
+      check();
+    },
+    release() {
+      if (stroke) {
+        const drawn = pointsFromStroke(stroke, width, ground);
+        stroke = null;
+        missed = !drawn;
+        if (drawn) act(() => { points = drawn; });
+      }
+      if (held && JSON.stringify(held.before) !== JSON.stringify(snapshot())) past.push(held.before);
+      held = null;
+    },
+    remove() {
+      if (!this.canRemove) return;
+      act(() => { points.splice(selected, 1); selected = null; });
+    },
+    startHere() {
+      if (!selected) return;
+      act(() => { points = [...points.slice(selected), ...points.slice(0, selected)]; selected = 0; });
+    },
+    reverse() { act(() => { points = [points[0], ...points.slice(1).reverse()]; selected = null; }); },
+    /** Several changes in a row, as when a slider moves, are one act. */
+    setWidth(to) {
+      if (to === width) return;
+      if (sliding) { width = to; check(); } else act(() => { width = to; });
+      sliding = true;
+    },
+    clear() { act(() => { points = []; selected = null; }); },
+    undo() {
+      if (!past.length) return;
+      ({ width, points } = past.pop());
+      selected = stroke = held = null;
+      sliding = missed = false;
+      check();
+    },
+  };
+}
+return { createEditor };
+})();
+
+// src/app/page.js
+const module22 = (() => {
+// Short ways to the elements of the page.
+const $ = (id) => document.getElementById(id);
+const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+return { $, write };
+})();
+
+// src/app/editor-panel.js
+const module23 = (() => {
+// The part of the page where a track is drawn and changed.
+const { createEditor } = module21;
+const { LIMITS } = module4;
+const { inField } = module9;
+const { drawEditor } = module19;
+const { $, write } = module22;
+
+const REACH = { mouse: 12, pen: 14, touch: 24 }; // pixels around a point that count as on it
+const HINTS = {
+  draw: 'Hold the mouse button down and draw one loop on the ground. The cars start where you start and drive the way you draw.',
+  change: 'Drag a point to move it. Click the track between two points to add one.',
+};
+const TOO_SHORT = 'That was too short. Draw one whole loop without letting go.';
+
+/**
+ * @param place turns a pointer event into metres on the ground, with `pixel`, the size of a pixel there
+ * @param on.save gets { name, width, points }, on.cancel and on.remove get nothing; each closes the editor
+ */
+function createEditorPanel(canvas, ground, place, on) {
+  let editor = null, pointer = null;
+
+  Object.assign($('width'), { min: LIMITS.narrowest, max: LIMITS.widest });
+
+  function close(then, value) {
+    editor = pointer = null;
+    canvas.classList.remove('drawing');
+    then(value);
+  }
+  const buttons = {
+    undo: () => editor.undo(),
+    clear: () => editor.clear(),
+    'remove-point': () => editor.remove(),
+    'start-here': () => editor.startHere(),
+    reverse: () => editor.reverse(),
+    save: () => close(on.save, { name: $('name').value, ...editor.design() }),
+    cancel: () => {
+      if (editor.canUndo && !window.confirm('Leave without saving? Your changes to the track are lost.')) return;
+      close(on.cancel);
+    },
+    'delete-track': () => {
+      if (window.confirm(`Delete "${$('delete-track').dataset.name}"? This cannot be undone.`)) close(on.remove);
+    },
+  };
+  for (const [id, act] of Object.entries(buttons)) $(id).addEventListener('click', act);
+  $('width').addEventListener('input', () => editor.setWidth(Number($('width').value)));
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!editor || !e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
+    document.activeElement?.blur?.(); // so that Delete means the point, not a letter of the name
+    pointer = e.pointerId;
+    canvas.setPointerCapture?.(pointer);
+    const { x, y, pixel } = place(e);
+    editor.press(x, y, (REACH[e.pointerType] ?? REACH.mouse) * pixel);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!editor || e.pointerId !== pointer) return;
+    const { x, y } = place(e);
+    editor.move(x, y);
+  });
+  for (const type of ['pointerup', 'pointercancel']) {
+    canvas.addEventListener(type, (e) => {
+      if (!editor || e.pointerId !== pointer) return;
+      pointer = null;
+      editor.release();
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!editor || inField(e)) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') editor.remove();
+    else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey) editor.undo();
+    else return;
+    e.preventDefault();
+  });
+
+  return {
+    get open() { return editor !== null; },
+    /** @param design the track to change, none to draw a new one; `own` when it can be deleted */
+    start({ name, design, own = false }) {
+      editor = createEditor(ground, design);
+      $('name').value = name;
+      $('delete-track').hidden = !own;
+      $('delete-track').dataset.name = name;
+      canvas.classList.add('drawing');
+    },
+    show(ctx, pixel) {
+      drawEditor(ctx, editor, ground, pixel);
+      write('hint', editor.empty ? HINTS.draw : HINTS.change);
+      write('problems', editor.missed ? TOO_SHORT : editor.problems.map((p) => p.text).join('\n'));
+      write('width-value', `${editor.width} m`);
+      if (Number($('width').value) !== editor.width) $('width').value = editor.width;
+      $('save').disabled = !editor.ready;
+      $('undo').disabled = !editor.canUndo;
+      $('clear').disabled = $('reverse').disabled = editor.empty;
+      $('remove-point').disabled = !editor.canRemove;
+      $('start-here').disabled = !editor.selected;
+    },
+  };
+}
+return { createEditorPanel };
+})();
+
+// src/app/files.js
+const module24 = (() => {
+// Handing the user a file, and reading one.
+
+/** A file name that every system accepts. */
+const fileName = (name, ending) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[.\s]+/, '') || 'track'}${ending}`;
+
+function download(name, text) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+function readText(file) {
+  return new Promise((done, failed) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result);
+    reader.onerror = () => failed(new Error('This file could not be read.'));
+    reader.readAsText(file);
+  });
+}
+return { fileName, download, readText };
 })();
 
 // src/app/main.js
-const module17 = (() => {
+const module25 = (() => {
 const { buildTrack } = module3;
-const { createRacer, stepRacer } = module7;
-const { createKeyboard } = module8;
-const { createTraining, TRAINING } = module13;
-const { firstTrack } = module14;
-const { createChart } = module15;
-const { drawCar, drawPack, drawRays, drawTrack, fit, nearness } = module16;
+const { checkTrack } = module4;
+const { createRacer, stepRacer } = module8;
+const { createKeyboard, inField } = module9;
+const { createTraining, TRAINING } = module14;
+const { firstTrack } = module15;
+const { createLibrary } = module17;
+const { fromFile, toFile } = module16;
+const { createChart } = module18;
+const { drawCar, drawPack, drawRays, drawTrack, fit, nearness } = module19;
+const { createEditorPanel } = module23;
+const { download, fileName, readText } = module24;
+const { $, write } = module22;
 
 const STEP = 1 / 60;       // seconds of driving in one step of the simulation
 const MOST_CATCH_UP = 0.1; // after a pause the cars drive on from where they were
@@ -924,11 +1580,14 @@ const MOST_STEPS = 3000;   // and this many steps at most
 const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
 const PACES = { 'pace-1': 1, 'pace-5': 5, 'pace-max': Infinity };
 
-const $ = (id) => document.getElementById(id);
-const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 const canvas = $('view');
-const track = buildTrack(firstTrack);
-const goal = TRAINING.laps * track.length;
+const { ground } = firstTrack; // the same for every track
+
+function storage() {
+  try { return window.localStorage; } catch { return null; } // the browser may forbid it
+}
+const library = createLibrary(storage());
+let track = buildTrack(library.chosen());
 
 // --- You drive ---------------------------------------------------------------
 
@@ -938,17 +1597,17 @@ let mine = createRacer(track, keyboard);
 function restart() { mine = createRacer(track, keyboard); }
 $('restart').addEventListener('click', restart);
 window.addEventListener('keydown', (e) => {
-  if (learning || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (learning || editing() || inField(e) || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
   restart();
 });
 
 // --- Cars learn --------------------------------------------------------------
 
-const newTraining = () => createTraining(track, { seed: Math.floor(Math.random() * 2 ** 32) });
+const newTraining = (brains) => createTraining(track, { brains, seed: Math.floor(Math.random() * 2 ** 32) });
 let training = newTraining();
 let running = true, pace = 1;
 
-const metres = createChart($('chart-metres'), { tell: (v) => `${Math.floor(v)} m`, range: () => [0, goal] });
+const metres = createChart($('chart-metres'), { tell: (v) => `${Math.floor(v)} m`, range: () => [0, TRAINING.laps * track.length] });
 const times = createChart($('chart-time'), {
   tell: (v) => `${v.toFixed(1)} s`,
   range: (points) => [Math.min(...points.map((p) => p.value)), Math.max(...points.map((p) => p.value))],
@@ -963,7 +1622,7 @@ function tellBest() {
   return `${run} (generation ${best.generation})`;
 }
 
-let charted = null;
+let charted = null; // the last generation in the charts
 function showTraining() {
   const { history, generation, cars } = training;
   write('generation', String(generation));
@@ -982,6 +1641,7 @@ $('train').addEventListener('click', () => {
 $('again').addEventListener('click', () => {
   if (training.history.length && !window.confirm('Start over with new cars? What these have learnt is lost.')) return;
   training = newTraining();
+  trainings.set(library.chosen().id, { track, training });
   if (!running) $('train').click();
 });
 for (const id of Object.keys(PACES)) {
@@ -991,16 +1651,111 @@ for (const id of Object.keys(PACES)) {
   });
 }
 
+// --- Tracks ------------------------------------------------------------------
+
+// What the cars learn on one track waits there while another one is chosen.
+const trainings = new Map([[library.chosen().id, { track, training }]]);
+const NOT_KEPT = 'This browser does not let the page keep your tracks. Save them to a file.';
+
+function showTracks(note = '') {
+  const chosen = library.chosen();
+  $('track').replaceChildren(...library.list().map(({ id, name }) => new Option(name, id, false, id === chosen.id)));
+  write('track-size', `${Math.round(track.length)} m a lap, ${track.width} m wide`);
+  write('track-note', note || (library.lasting ? '' : NOT_KEPT));
+}
+
+/** Puts the chosen track on the ground, with its training. */
+function useTrack() {
+  const chosen = library.chosen();
+  if (!trainings.has(chosen.id)) {
+    track = buildTrack(chosen);
+    trainings.set(chosen.id, { track, training: newTraining() });
+  }
+  ({ track, training } = trainings.get(chosen.id));
+  owed = 0;
+  restart();
+  paint();
+  showTracks();
+}
+
+function keepTrack(design, id) {
+  const before = library.list().find((t) => t.id === id);
+  const saved = library.save(design, id);
+  library.choose(saved.id);
+  const same = before && JSON.stringify([before.width, before.points]) === JSON.stringify([saved.width, saved.points]);
+  const old = trainings.get(saved.id);
+  if (old && !same) {
+    // On a changed track the cars start again with what they have learnt.
+    track = buildTrack(saved);
+    trainings.set(saved.id, { track, training: newTraining(old.training.history.length ? old.training.cars.map((c) => c.brain) : undefined) });
+  }
+  useTrack();
+}
+
+let changing = null; // the id of the track in the editor, if it has one
+const editor = createEditorPanel(canvas, ground, (e) => {
+  const { left, top } = canvas.getBoundingClientRect(), sharp = window.devicePixelRatio || 1;
+  return {
+    x: ((e.clientX - left) * sharp - view.x) / view.scale,
+    y: ((e.clientY - top) * sharp - view.y) / view.scale,
+    pixel: sharp / view.scale,
+  };
+}, {
+  save: (design) => { keepTrack(design, changing); showPanels(); },
+  cancel: () => { owed = 0; showPanels(); },
+  remove: () => { library.remove(changing); trainings.delete(changing); useTrack(); showPanels(); },
+});
+const editing = () => editor.open;
+
+function edit(name, design, own = null) {
+  changing = own;
+  editor.start({ name, design, own: own !== null });
+  showPanels();
+}
+$('new-track').addEventListener('click', () => edit(library.freeName()));
+$('edit-track').addEventListener('click', () => {
+  const { id, own, name, width, points } = library.chosen();
+  if (own) edit(name, { width, points }, id);
+  else edit(library.freeName(), { width, points });
+});
+$('track').addEventListener('change', () => {
+  library.choose($('track').value);
+  useTrack();
+  if (!learning) $('track').blur(); // the arrow keys are for driving now
+});
+$('save-file').addEventListener('click', () => {
+  const chosen = library.chosen();
+  download(fileName(chosen.name, '.json'), toFile(chosen));
+});
+$('open-file').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const [file] = $('file').files;
+  if (!file) return;
+  try {
+    const design = fromFile(await readText(file));
+    if (checkTrack(design, ground).problems.length) edit(design.name, design);
+    else keepTrack(design);
+  } catch (e) {
+    showTracks(e.message);
+  }
+  $('file').value = ''; // the same file may be opened again
+});
+
 // --- The page ----------------------------------------------------------------
 
 let learning = true;
 function choose(learn) {
   learning = learn;
   owed = 0;
-  $('learn').hidden = !learn;
-  $('drive').hidden = learn;
   $('mode-learn').setAttribute('aria-pressed', learn);
   $('mode-drive').setAttribute('aria-pressed', !learn);
+  showPanels();
+}
+function showPanels() {
+  $('editor').hidden = !editing();
+  for (const id of ['tracks', 'modes', 'sees']) $(id).hidden = editing();
+  $('learn').hidden = editing() || !learning;
+  $('drive').hidden = editing() || learning;
 }
 $('mode-learn').addEventListener('click', () => choose(true));
 $('mode-drive').addEventListener('click', () => choose(false));
@@ -1012,7 +1767,7 @@ const gauges = SENSOR_NAMES.map((name) => {
   return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
 });
 
-// The track never changes, so it is painted once for each size of the window.
+// The track is painted once for each size of the window.
 const backdrop = document.createElement('canvas');
 let view = null;
 function resize() {
@@ -1022,20 +1777,31 @@ function resize() {
   if (view && canvas.width === w && canvas.height === h) return;
   canvas.width = backdrop.width = w;
   canvas.height = backdrop.height = h;
-  view = fit(firstTrack.ground, w, h);
+  view = fit(ground, w, h);
+  paint();
+}
+function paint() {
   const ctx = backdrop.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, backdrop.width, backdrop.height);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
   drawTrack(ctx, track);
 }
 
 function show() {
   resize();
-  if (learning) showTraining();
-  const leader = learning ? training.leader() : null; // the blue car
-  const racer = leader?.racer ?? mine;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (editing()) {
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+    editor.show(ctx, (window.devicePixelRatio || 1) / view.scale);
+    $('message').hidden = true;
+    return;
+  }
+  if (learning) showTraining();
+  const leader = learning ? training.leader() : null; // the blue car
+  const racer = leader?.racer ?? mine;
   ctx.drawImage(backdrop, 0, 0);
   ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
   if (learning && !$('only-best').checked) drawPack(ctx, training.cars.filter((c) => c !== leader));
@@ -1054,12 +1820,15 @@ function show() {
   $('message').hidden = !message;
 }
 
+showTracks();
 let last = performance.now(), owed = 0;
 function frame() {
   const now = performance.now();
   const passed = Math.min((now - last) / 1000, MOST_CATCH_UP);
   last = now;
-  if (!learning) {
+  if (editing()) {
+    // Everything waits.
+  } else if (!learning) {
     for (owed += passed; owed >= STEP - 1e-9; owed -= STEP) stepRacer(mine, track, STEP);
   } else if (running && pace === Infinity) {
     for (let i = 0; i < MOST_STEPS && performance.now() - now < BUSY; i++) training.step(STEP);
