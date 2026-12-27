@@ -136,3 +136,22 @@ test('the result in words', () => {
   f.step(DT);
   assert.equal(tell(f), 'A draw.');
 });
+
+test('a finish beats a crash in the same moment', () => {
+  const { time } = go(createContest(track, PARKED, FASTER), (r) => r.best.state === 'finished');
+  const c = go(createContest(track, PARKED, FASTER), (r) => r.time >= time - DT * 1.5);
+  assert.equal(c.winner, null);
+  c.you.racer.car.crashed = true;
+  c.step(DT);
+  assert.deepEqual([c.you.state, c.best.state, c.winner], ['crashed', 'finished', 'best']);
+});
+
+test('the result in words, for the rarer endings', () => {
+  const car = (state, time, metres = 1400) => ({ state, time, metres });
+  const tell = (winner, you, best) => tellResult({ winner, laps: 3, you, best });
+  assert.equal(tell('you', car('finished', 80), car('crashed', 85, 1200)), 'You win: 3 laps in 80.0 s.');
+  assert.equal(tell('you', car('crashed', 60, 900), car('crashed', 10, 90)), 'You win: the best car hit the wall after 90 m.');
+  assert.equal(tell('best', car('crashed', 20, 250.7), car('crashed', 85, 1200)), 'You hit the wall first, after 250 m, so the best car wins.');
+  assert.equal(tell('best', car('crashed', 95, 1300), car('finished', 90)), 'The best car wins: 3 laps in 90.0 s. You hit the wall after 1300 m.');
+  assert.equal(tell('best', car('crashed', 2, -3), car('driving', 5)), 'You hit the wall after 0 m, so the best car wins.');
+});

@@ -56,6 +56,27 @@ test('nothing is written again while nothing is learnt', () => {
   assert.equal(p.writes.length, length);
 });
 
+test('cars that were only looked at are not written again', () => {
+  const p = trained(4);
+  p.leave();
+  const q = openPage({ kept: p.kept });
+  click(q, 'train');
+  q.run(4);
+  q.leave();
+  assert.deepEqual(q.writes, []);
+});
+
+test('when the browser has room again the cars are kept after all, and the warning goes', () => {
+  const p = trained(3, { storage: 'full' });
+  click(p, 'train');
+  p.run(4);
+  assert.match(p.text('track-note'), /cars/);
+  p.storage('works');
+  p.run(4);
+  assert.equal(stored(p).generation, generation(p));
+  assert.equal(p.text('track-note'), '');
+});
+
 test('after Start over the old cars do not come back', () => {
   const p = trained(4);
   p.leave();

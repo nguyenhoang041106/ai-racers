@@ -60,7 +60,7 @@ function keepCars() {
   for (const entry of trainings.values()) {
     if (entry.kept === entry.training.generation) continue;
     garage.keep(entry.design, entry.training);
-    entry.kept = entry.training.generation;
+    if (garage.lasting) entry.kept = entry.training.generation;
   }
   if (lasting !== garage.lasting) showTracks();
 }

@@ -66,6 +66,7 @@ export function openPage({ width = 1000, height = 700, drive = false, kept = new
     window, $, errors, tick, downloads, asked, kept, writes, pointer,
     /** What the browser tells a page that is closed or left. */
     leave: () => window.dispatchEvent(new window.Event('pagehide')),
+    storage: (how) => { storage = how; },
     refuse: () => { answer = false; },
     /** Presses at the first place, moves through the others and lets go. */
     drag: ([first, ...others], more) => {

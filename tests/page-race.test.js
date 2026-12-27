@@ -16,7 +16,7 @@ function count(p, [r, g, b]) {
   for (let i = 0; i < d.length; i += 4) n += Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b) < 12;
   return n;
 }
-const BLUE = [0x2f, 0x63, 0xd8], AMBER = [0xf2, 0xa9, 0x1c];
+const BLUE = [0x2f, 0x63, 0xd8], AMBER = [0xf2, 0xa9, 0x1c], FAR_RAY = [242, 193, 78];
 /** A page whose cars have learnt for some generations, in the race. The start light is on. */
 function racing(generation = 8, options) {
   const p = openPage(options);
@@ -29,6 +29,7 @@ test('without a trained car there is no race yet, and the page says what to do',
   const p = openPage();
   click(p, 'mode-race');
   assert.match(p.message(), /no trained car.*let the cars learn/i);
+  assert.equal(p.shown('race-now'), false);
   p.down('ArrowUp');
   p.down('r');
   p.run(5);
@@ -65,8 +66,10 @@ test('two cars stand on the track, yours blue and the best car amber', () => {
   const p = racing();
   assert.ok(count(p, BLUE) > 40, `${count(p, BLUE)} blue pixels`);
   assert.ok(count(p, AMBER) > 40, `${count(p, AMBER)} amber pixels`);
+  assert.equal(count(p, FAR_RAY), 0, 'no sensor lines in a race');
   click(p, 'mode-drive');
   assert.equal(count(p, AMBER), 0);
+  assert.ok(count(p, FAR_RAY) > 10);
 });
 
 test('the best car drives its laps, with times in the panel, and wins if you only stand there', () => {

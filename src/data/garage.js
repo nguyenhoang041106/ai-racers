@@ -10,7 +10,7 @@ export const sameShape = (a, b) => JSON.stringify([a.width, a.points]) === JSON.
 export function createGarage(storage) {
   let lasting = Boolean(storage);
   return {
-    /** Whether the cars outlast the page. */
+    /** Whether the cars outlast the page. A full storage may have room again later. */
     get lasting() { return lasting; },
     /** The cars kept for this track, or null. Those of an earlier shape of it do not count. */
     load(track) {
@@ -21,9 +21,12 @@ export function createGarage(storage) {
       return value && sameShape(value, track) ? readCars(value) : null;
     },
     keep(track, training) {
-      if (!lasting) return;
+      if (!storage) return;
       const { id, width, points } = track;
-      try { storage.setItem(keyOf(id), JSON.stringify({ version: 1, width, points, ...packCars(training) })); } catch { lasting = false; }
+      try {
+        storage.setItem(keyOf(id), JSON.stringify({ version: 1, width, points, ...packCars(training) }));
+        lasting = true;
+      } catch { lasting = false; }
     },
     remove(id) {
       try { storage?.removeItem(keyOf(id)); } catch { lasting = false; }

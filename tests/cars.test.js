@@ -54,6 +54,12 @@ test('a restored training counts on and never falls back', () => {
   assert.ok(back.best.score >= score);
 });
 
+test('what a training starts from is left as it was', () => {
+  const from = readCars(packed()), before = again(from);
+  finish(createTraining(track, { from }));
+  assert.deepEqual(again(from), before);
+});
+
 test('a training in its first generation can be packed too', () => {
   const back = createTraining(track, { from: readCars(again(packCars(createTraining(track, { count: 5 })))) });
   assert.equal(back.generation, 1);
@@ -195,6 +201,9 @@ test('a browser that gives no storage or has no room left is noticed, and nothin
   garage.keep(here, trained);
   assert.equal(garage.lasting, false);
   assert.ok(garage.load(here), 'the cars kept before are still there');
+  s.full = false;
+  garage.keep(here, trained);
+  assert.equal(garage.lasting, true, 'there is room again');
   const shut = createGarage({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } });
   assert.equal(shut.load(here), null);
   assert.equal(shut.lasting, false);

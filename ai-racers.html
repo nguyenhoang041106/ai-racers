@@ -736,7 +736,7 @@ function createContest(track, you, best, { laps = CONTEST.laps, countdown = CONT
       drive(contest.you, dt);
       drive(contest.best, dt);
       if (contest.winner) return;
-      const won = (car, other) => car.state === 'finished' || (car.state === 'driving' && other.state === 'crashed');
+      const won = (car, other) => car.state === 'finished' || other.state === 'crashed';
       const mine = won(contest.you, contest.best), theirs = won(contest.best, contest.you);
       if (mine !== theirs) contest.winner = mine ? 'you' : 'best';
       else if (contest.you.state !== 'driving') contest.winner = 'draw';
@@ -1207,7 +1207,7 @@ const sameShape = (a, b) => JSON.stringify([a.width, a.points]) === JSON.stringi
 function createGarage(storage) {
   let lasting = Boolean(storage);
   return {
-    /** Whether the cars outlast the page. */
+    /** Whether the cars outlast the page. A full storage may have room again later. */
     get lasting() { return lasting; },
     /** The cars kept for this track, or null. Those of an earlier shape of it do not count. */
     load(track) {
@@ -1218,9 +1218,12 @@ function createGarage(storage) {
       return value && sameShape(value, track) ? readCars(value) : null;
     },
     keep(track, training) {
-      if (!lasting) return;
+      if (!storage) return;
       const { id, width, points } = track;
-      try { storage.setItem(keyOf(id), JSON.stringify({ version: 1, width, points, ...packCars(training) })); } catch { lasting = false; }
+      try {
+        storage.setItem(keyOf(id), JSON.stringify({ version: 1, width, points, ...packCars(training) }));
+        lasting = true;
+      } catch { lasting = false; }
     },
     remove(id) {
       try { storage?.removeItem(keyOf(id)); } catch { lasting = false; }
@@ -1904,7 +1907,7 @@ function keepCars() {
   for (const entry of trainings.values()) {
     if (entry.kept === entry.training.generation) continue;
     garage.keep(entry.design, entry.training);
-    entry.kept = entry.training.generation;
+    if (garage.lasting) entry.kept = entry.training.generation;
   }
   if (lasting !== garage.lasting) showTracks();
 }

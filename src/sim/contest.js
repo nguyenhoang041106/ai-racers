@@ -54,7 +54,7 @@ export function createContest(track, you, best, { laps = CONTEST.laps, countdown
       drive(contest.you, dt);
       drive(contest.best, dt);
       if (contest.winner) return;
-      const won = (car, other) => car.state === 'finished' || (car.state === 'driving' && other.state === 'crashed');
+      const won = (car, other) => car.state === 'finished' || other.state === 'crashed';
       const mine = won(contest.you, contest.best), theirs = won(contest.best, contest.you);
       if (mine !== theirs) contest.winner = mine ? 'you' : 'best';
       else if (contest.you.state !== 'driving') contest.winner = 'draw';
