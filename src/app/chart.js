@@ -1,13 +1,9 @@
 // A small line chart: one value for each generation. The empty drawing stands
 // in page.html, this fills it in.
+import { thin } from '../data/thin.js';
+
 const WIDTH = 228, HEIGHT = 56, EDGE = 5; // as in the viewBox there
 const MOST_POINTS = 200;
-
-/** At most `most` of the points, evenly spread, always with the first and the last. */
-export function thin(points, most) {
-  if (points.length <= most) return points;
-  return Array.from({ length: most }, (_, i) => points[Math.round((i * (points.length - 1)) / (most - 1))]);
-}
 
 /**
  * @param figure the element from page.html

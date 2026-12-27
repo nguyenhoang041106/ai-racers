@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { thin } from '../src/app/chart.js';
+import { thin } from '../src/data/thin.js';
 
 const points = (n) => Array.from({ length: n }, (_, i) => ({ generation: i + 1, value: i }));
 

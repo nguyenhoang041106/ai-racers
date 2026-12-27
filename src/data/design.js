@@ -24,6 +24,6 @@ export function fromFile(text) {
   let value = null;
   try { value = JSON.parse(text); } catch { /* told below */ }
   const design = readDesign(value);
-  if (!design) throw new Error('This file is not a track made with AI racers.');
+  if (!design) throw new Error('This file is not a track or a set of cars made with AI racers.');
   return design;
 }

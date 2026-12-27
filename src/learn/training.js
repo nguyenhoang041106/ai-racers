@@ -18,10 +18,11 @@ export const TRAINING = {
 
 /**
  * @param brains the first generation; random ones if left out
+ * @param from { generation, history, best, brains } to go on with an earlier training
  * @returns the training. `cars` are those of the present generation, `history`
  * has the best run of each generation that is over, `best` the best of all.
  */
-export function createTraining(track, { count = TRAINING.count, brains, seed = 1 } = {}) {
+export function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 } = {}) {
   const random = randomFrom(seed), goal = TRAINING.laps * track.length;
   let steps = 0;
 
@@ -64,9 +65,9 @@ export function createTraining(track, { count = TRAINING.count, brains, seed = 1
   }
 
   const training = {
-    generation: 1,
-    history: [],
-    best: null,
+    generation: from?.generation ?? 1,
+    history: [...(from?.history ?? [])],
+    best: from?.best ?? null,
     cars: [],
     /** One step for every car still driving. After the last one is out, the next generation stands ready. */
     step(dt) {
@@ -82,6 +83,6 @@ export function createTraining(track, { count = TRAINING.count, brains, seed = 1
       return training.cars.reduce((a, b) => (b.state === 'driving' && (!a || b.metres > a.metres) ? b : a), null);
     },
   };
-  training.cars = line(brains ?? firstGeneration(TRAINING.sizes, count, random));
+  training.cars = line(from?.brains ?? brains ?? firstGeneration(TRAINING.sizes, count, random));
   return training;
 }
