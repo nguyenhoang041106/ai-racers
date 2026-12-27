@@ -6,6 +6,7 @@ import { buildTrack } from '../src/sim/track.js';
 import { LIMITS } from '../src/sim/check-track.js';
 import { firstTrack } from '../src/data/first-track.js';
 import { SENSORS } from '../src/sim/race.js';
+import { sensorAngles } from '../src/sim/sensors.js';
 import { brainDriver } from '../src/learn/brain.js';
 
 const DT = 1 / 60;
@@ -154,4 +155,14 @@ test('the result in words, for the rarer endings', () => {
   assert.equal(tell('best', car('crashed', 20, 250.7), car('crashed', 85, 1200)), 'You hit the wall first, after 250 m, so the best car wins.');
   assert.equal(tell('best', car('crashed', 95, 1300), car('finished', 90)), 'The best car wins: 3 laps in 90.0 s. You hit the wall after 1300 m.');
   assert.equal(tell('best', car('crashed', 2, -3), car('driving', 5)), 'You hit the wall after 0 m, so the best car wins.');
+});
+
+test('the best car looks with its own sensors', () => {
+  const sensors = { angles: sensorAngles(7, Math.PI), range: 40 };
+  const c = createContest(track, PARKED, PARKED, { sensors });
+  assert.equal(c.best.racer.readings.length, 7);
+  assert.equal(c.best.racer.sensors.range, 40);
+  let seen = null;
+  go(createContest(track, PARKED, (sight) => { seen = sight; return PARKED(); }, { sensors, countdown: 0 }), (r) => r.time > 0);
+  assert.equal(seen.readings.length, 7);
 });

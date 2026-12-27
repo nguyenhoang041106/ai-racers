@@ -26,8 +26,10 @@ main { position: relative; min-width: 0; min-height: 0; }
   background: var(--ink); color: #fff; font-size: 17px; text-align: center;
 }
 aside { background: var(--panel); padding: 20px 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
-#learn, #drive, #editor { display: grid; gap: 22px; }
+#learn, #drive, #race, #editor { display: grid; gap: 22px; }
 section > * + * { margin-top: 10px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header button { width: auto; padding: 5px 10px; font-weight: 400; }
 h1 { font-size: 17px; font-weight: 650; margin: 0; }
 h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 8px; }
 p { margin: 0; }
@@ -35,6 +37,21 @@ p { margin: 0; }
 .figure output { font-size: 52px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 #sensors { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 #sensors li { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
+h3 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 14px 0 6px; }
+summary { cursor: pointer; font-weight: 600; }
+#settings > div { display: grid; gap: 10px; }
+#settings > div > div { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
+#settings input { grid-column: 1 / -1; }
+#settings output { font-variant-numeric: tabular-nums; }
+#settings > button { margin-top: 12px; }
+#guide { position: absolute; inset: 0; overflow-y: auto; padding: 0 32px 40px; background: var(--panel); outline: 0; }
+#guide > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+#guide header { position: sticky; top: 0; padding: 20px 0 12px; background: var(--panel); }
+#guide h2 { font-size: 24px; font-weight: 650; color: var(--ink); margin: 0; }
+#guide h3 { font-size: 16px; color: var(--ink); margin-top: 26px; }
+#guide p + p, #guide p + dl { margin-top: 12px; }
+#guide ol { padding-left: 22px; }
+#guide li + li { margin-top: 6px; }
 #sensors .distance { font-variant-numeric: tabular-nums; }
 #sensors .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 #sensors .bar i { display: block; height: 100%; width: 100%; transform-origin: left; }
@@ -89,19 +106,51 @@ button.plain:disabled:hover { background: var(--line); }
 .choice button { padding: 5px 8px; border-radius: 4px; background: none; color: var(--ink); font-weight: 400; }
 .choice button:hover { background: #c8d0bc; }
 .choice button[aria-pressed="true"] { background: #fff; font-weight: 600; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
 @media (max-width: 760px) {
   body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
+  #guide { position: fixed; z-index: 1; padding: 0 20px 32px; }
 }
 </style>
 </head>
 <body>
 <main>
-  <canvas id="view" role="img" aria-label="The track from above, with the cars and the five distance sensors of the blue one"></canvas>
+  <canvas id="view" role="img" aria-label="The track from above, with the cars and the distance sensors of the blue one"></canvas>
   <p id="message" role="status" hidden></p>
+  <article id="guide" aria-labelledby="guide-title" tabindex="-1" hidden>
+    <header>
+      <h2 id="guide-title">How it works</h2>
+      <button id="close-guide" type="button">Close</button>
+    </header>
+    <p>Nobody has told these cars how to drive. Each has a few sensors that measure how far away the walls are, and a small brain that turns those distances and its speed into throttle and steering. At first the brains are random, so most cars hit a wall at once.</p>
+    <p>When the last car is out, the next generation starts. The brains that got furthest stay, slightly changed copies of them take most of the other places, and a few new random ones join. After some generations a car gets round, and from then on they become faster.</p>
+    <h3>Cars learn</h3>
+    <ol>
+      <li>Watch the blue car. It is the best of the last generation; the coloured lines are its sensors.</li>
+      <li>Press <b>Fastest</b> to skip ahead. After about ten generations there is usually a car that does two laps without touching a wall.</li>
+      <li>The charts show how far each generation came, and later its time.</li>
+    </ol>
+    <h3>You drive, and Race</h3>
+    <p><b>You drive</b> is for practice. <b>Race</b> puts you in the blue car against the best car trained so far, in amber: three laps, and whoever hits the wall is out. Too easy? Let the cars learn for longer.</p>
+    <dl>
+      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+      <dt><kbd>R</kbd></dt><dd>Back to the start, or the race again</dd>
+    </dl>
+    <h3>Tracks</h3>
+    <p>Press <b>Draw new</b> and draw one loop with the mouse button held down. Then drag its points until it looks right, and save it. Every track has its own cars.</p>
+    <h3>Settings</h3>
+    <p>Under <b>Settings</b> you can change how the cars learn: how many there are, how much the copies change, what the sensors see and how large the brains are. The usual values are a good choice; with few cars, tiny changes or only three sensors learning can take very long or never get round. New sensors and brains need new cars, so you press <b>Start over</b> for them, and what the present ones have learnt is lost.</p>
+    <h3>What is kept</h3>
+    <p>Tracks and cars stay in this browser on this computer and go on where they stopped. Clearing the browser's data deletes them. <b>Save cars to file</b> and <b>Save to file</b> make a copy that <b>Open file</b> brings back, here or on another computer. Nothing is ever sent anywhere.</p>
+  </article>
 </main>
 <aside>
-  <h1>AI racers</h1>
+  <header>
+    <h1>AI racers</h1>
+    <button id="show-guide" type="button" class="plain" aria-expanded="false" aria-controls="guide">How it works</button>
+  </header>
   <section id="tracks">
     <h2><label for="track">Track</label></h2>
     <select id="track"></select>
@@ -169,6 +218,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
         <button id="pace-max" type="button" aria-pressed="false">Fastest</button>
       </div>
       <label><input id="only-best" type="checkbox"> Show only the best car</label>
+      <details id="settings">
+        <summary>Settings</summary>
+        <h3>From the next generation on</h3>
+        <div id="settings-now"></div>
+        <h3>Only with new cars</h3>
+        <div id="settings-new"></div>
+        <button id="use-settings" type="button" hidden>Start over with these</button>
+        <button id="usual-settings" type="button" class="plain" disabled>Back to the usual settings</button>
+      </details>
     </section>
     <section>
       <h2>Best run so far</h2>
@@ -693,8 +751,8 @@ const CONTEST = {
 };
 const BESIDE = CAR.width + 0.4; // metres from the middle of one car to the other at the start
 
-const entrant = (track, driver) => ({
-  racer: createRacer(track, driver),
+const entrant = (track, driver, sensors) => ({
+  racer: createRacer(track, driver, sensors),
   progress: startProgress(),
   metres: 0,        // where it is now, below 0 behind the start
   laps: [],         // seconds for each lap that is done
@@ -702,7 +760,8 @@ const entrant = (track, driver) => ({
   time: 0,
 });
 
-function createContest(track, you, best, { laps = CONTEST.laps, countdown = CONTEST.countdown } = {}) {
+/** @param sensors those of the best car, the usual ones if left out */
+function createContest(track, you, best, { sensors, laps = CONTEST.laps, countdown = CONTEST.countdown } = {}) {
   const goal = laps * track.length, { start } = track;
   // You stand to the right of the best car, which starts just as it trained.
   const beside = { ...start, x: start.x - BESIDE * Math.sin(start.heading), y: start.y + BESIDE * Math.cos(start.heading) };
@@ -723,7 +782,7 @@ function createContest(track, you, best, { laps = CONTEST.laps, countdown = CONT
     wait: countdown,
     time: 0,
     you: entrant({ ...track, start: beside }, you),
-    best: entrant(track, best),
+    best: entrant(track, best, sensors),
     winner: null, // then 'you', 'best' or 'draw'
     step(dt) {
       held ??= Math.round(countdown / dt);
@@ -773,10 +832,11 @@ const KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 /** Whether the key was pressed in a field or a list, which has its own use for it. */
 const inField = (e) => Boolean(e.target?.matches?.('input:not([type=checkbox]), select'));
 
-function createKeyboard(target) {
+/** @param driving whether the arrow keys are for the car now; otherwise they are left to the browser */
+function createKeyboard(target, driving = () => true) {
   const held = new Set();
   target.addEventListener('keydown', (e) => {
-    if (!KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || inField(e)) return;
+    if (!KEYS.includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || inField(e) || !driving()) return;
     held.add(e.key);
     e.preventDefault();
   });
@@ -861,49 +921,90 @@ const EVOLUTION = {
   keep: 4,          // the best brains that go on unchanged
   parents: 0.2,     // the share of the pack that may have children
   newcomers: 3,     // brains made from nothing
-  change: 0.2,      // the chance of each weight to mutate
-  strength: 0.4,    // how far it then moves, as a standard deviation
 };
 
 const firstGeneration = (sizes, count, random) =>
   Array.from({ length: count }, () => randomBrain(sizes, random));
 
-function child(mother, father, random) {
+function child(mother, father, random, { change, strength }) {
   const weights = mother.weights.map((w, i) => {
     const inherited = random() < 0.5 ? w : father.weights[i];
-    return random() < EVOLUTION.change ? inherited + EVOLUTION.strength * bell(random) : inherited;
+    return random() < change ? inherited + strength * bell(random) : inherited;
   });
   return { sizes: mother.sizes, weights };
 }
 
-/** @param scored the last generation as { brain, score }, a higher score being better */
-function nextGeneration(scored, random) {
+/**
+ * @param scored the last generation as { brain, score }, a higher score being better
+ * @param setup how many brains to breed, and how much the children change
+ */
+function nextGeneration(scored, random, setup) {
   const ranked = [...scored].sort((a, b) => b.score - a.score).map((s) => s.brain);
   const parents = ranked.slice(0, Math.max(2, Math.ceil(ranked.length * EVOLUTION.parents)));
   // Two draws and the better of them: good parents have more children.
   const pick = () => parents[Math.floor(Math.min(random(), random()) * parents.length)];
   const next = ranked.slice(0, EVOLUTION.keep);
-  while (next.length < scored.length - EVOLUTION.newcomers) next.push(child(pick(), pick(), random));
-  while (next.length < scored.length) next.push(randomBrain(ranked[0].sizes, random));
+  while (next.length < setup.count - EVOLUTION.newcomers) next.push(child(pick(), pick(), random, setup));
+  while (next.length < setup.count) next.push(randomBrain(ranked[0].sizes, random));
   return next;
 }
 return { EVOLUTION, firstGeneration, nextGeneration };
 })();
 
-// src/learn/training.js
+// src/learn/setup.js
 const module15 = (() => {
+// What can be tuned about a training. With the usual values cars learn reliably.
+// Towards some of the limits, above all with three sensors, they often do not
+// (measured in PROGRESS.md).
+const { sensorAngles } = module7;
+
+const SETTINGS = {
+  count: { low: 20, high: 120, step: 10, usual: 60 },          // cars in a generation
+  change: { low: 0.05, high: 0.5, step: 0.05, usual: 0.2 },    // the chance of each weight of a child to change
+  strength: { low: 0.1, high: 1, step: 0.1, usual: 0.4 },      // how far it then moves, as a standard deviation
+  // These three belong to the brains, so other values need new brains.
+  sensors: { low: 3, high: 9, step: 2, usual: 5, built: true }, // odd, so that one looks straight ahead
+  range: { low: 20, high: 100, step: 10, usual: 60, built: true }, // metres
+  cells: { low: 2, high: 12, step: 1, usual: 6, built: true },  // in the middle of the brain
+};
+const KEYS = Object.keys(SETTINGS);
+const WHOLE = ['count', 'sensors', 'cells'];
+
+const USUAL = Object.fromEntries(KEYS.map((key) => [key, SETTINGS[key].usual]));
+
+/** Whether brains made for one setup are of no use in the other. */
+const needsNewBrains = (a, b) => KEYS.some((key) => SETTINGS[key].built && a[key] !== b[key]);
+
+/** The layers of a brain: the sensors and the speed in, throttle and steering out. */
+const sizesOf = ({ sensors, cells }) => [sensors + 1, cells, 2];
+
+const sensorsOf = ({ sensors, range }) => ({ angles: sensorAngles(sensors, Math.PI), range });
+
+const fits = (key, value) => Number.isFinite(value) && value >= SETTINGS[key].low && value <= SETTINGS[key].high
+  && (!WHOLE.includes(key) || Number.isInteger(value)) && (key !== 'sensors' || value % 2 === 1);
+
+/** A clean copy of a setup from a file or the storage, or null if it is none. Nothing means the usual one. */
+function readSetup(value) {
+  if (value === undefined) return { ...USUAL };
+  if (!value || !KEYS.every((key) => fits(key, value[key]))) return null;
+  return Object.fromEntries(KEYS.map((key) => [key, value[key]]));
+}
+return { SETTINGS, USUAL, needsNewBrains, sizesOf, sensorsOf, readSetup };
+})();
+
+// src/learn/training.js
+const module16 = (() => {
 // Lets a whole pack of brains drive, scores each run and breeds the next
 // generation from the best. Nothing here knows about the page: call step()
 // as often as wanted.
-const { createRacer, stepRacer, SENSORS } = module8;
+const { createRacer, stepRacer } = module8;
 const { startProgress, followProgress } = module9;
 const { brainDriver } = module13;
 const { firstGeneration, nextGeneration } = module14;
 const { randomFrom } = module12;
+const { needsNewBrains, sensorsOf, sizesOf, USUAL } = module15;
 
 const TRAINING = {
-  count: 60,        // cars in a generation
-  sizes: [SENSORS.angles.length + 1, 6, 2], // the sensors and the speed in, throttle and steering out
   laps: 2,          // a run is over when the car has driven this far: the second lap begins at speed
   patience: 3,      // seconds in which a car has to come
   advance: 5,       // this many metres further, or it is taken out
@@ -912,17 +1013,20 @@ const TRAINING = {
 
 /**
  * @param brains the first generation; random ones if left out
- * @param from { generation, history, best, brains } to go on with an earlier training
+ * @param setup what the user can tune, see setup.js
+ * @param from { setup, generation, history, best, brains } to go on with an earlier training
  * @returns the training. `cars` are those of the present generation, `history`
- * has the best run of each generation that is over, `best` the best of all.
+ * has the best run of each generation that is over, `best` the best of all,
+ * with its brain.
  */
-function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 } = {}) {
+function createTraining(track, { setup = USUAL, brains, from, seed = 1 } = {}) {
   const random = randomFrom(seed), goal = TRAINING.laps * track.length;
+  const sensors = sensorsOf(from?.setup ?? setup);
   let steps = 0;
 
   const line = (list) => list.map((brain, i) => ({
     brain,
-    racer: createRacer(track, brainDriver(brain, SENSORS.range)),
+    racer: createRacer(track, brainDriver(brain, sensors.range), sensors),
     progress: startProgress(track),
     metres: 0,        // the furthest it has come
     state: 'driving', // then crashed, stuck, late or finished
@@ -950,15 +1054,16 @@ function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 
   function breed() {
     const { cars, history, generation } = training;
     const { brain, metres, time, score, state } = cars.reduce((a, b) => (b.score > a.score ? b : a));
-    const run = { generation, brain, metres, time, score, finished: state === 'finished' };
+    const run = { generation, metres, time, score, finished: state === 'finished' };
     history.push(run);
-    if (!training.best || score > training.best.score) training.best = run;
+    if (!training.best || score > training.best.score) training.best = { ...run, brain };
     training.generation++;
     steps = 0;
-    training.cars = line(nextGeneration(cars, random));
+    training.cars = line(nextGeneration(cars, random, training.setup));
   }
 
   const training = {
+    setup: { ...(from?.setup ?? setup) },
     generation: from?.generation ?? 1,
     history: [...(from?.history ?? [])],
     best: from?.best ?? null,
@@ -969,6 +1074,12 @@ function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 
       for (const car of training.cars) if (car.state === 'driving') drive(car, dt);
       if (!training.driving()) breed();
     },
+    /** Changes part of the setup from the next generation on. */
+    tune(part) {
+      const next = { ...training.setup, ...part };
+      if (needsNewBrains(training.setup, next)) throw new Error('This needs new brains.');
+      training.setup = next;
+    },
     driving: () => training.cars.reduce((n, c) => n + (c.state === 'driving'), 0),
     /** Last generation's best while it is driving, then whoever is furthest ahead. */
     leader() {
@@ -977,14 +1088,14 @@ function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 
       return training.cars.reduce((a, b) => (b.state === 'driving' && (!a || b.metres > a.metres) ? b : a), null);
     },
   };
-  training.cars = line(from?.brains ?? brains ?? firstGeneration(TRAINING.sizes, count, random));
+  training.cars = line(from?.brains ?? brains ?? firstGeneration(sizesOf(training.setup), training.setup.count, random));
   return training;
 }
 return { TRAINING, createTraining };
 })();
 
 // src/data/first-track.js
-const module16 = (() => {
+const module17 = (() => {
 // The first track, drawn by hand. Metres; y grows downwards. The car starts at
 // the first point and drives through the others in order.
 const firstTrack = {
@@ -1001,7 +1112,7 @@ return { firstTrack };
 })();
 
 // src/data/design.js
-const module17 = (() => {
+const module18 = (() => {
 // A track as the user keeps it: { name, width, points }. What comes from a
 // file or from the browser's storage may hold anything, so it is looked over.
 const { canBuild, LIMITS } = module4;
@@ -1035,11 +1146,11 @@ return { tidyName, readDesign, toFile, fromFile };
 })();
 
 // src/data/library.js
-const module18 = (() => {
+const module19 = (() => {
 // The tracks to choose from: the one that comes with the page and the user's
 // own, which are kept in the browser's storage.
-const { firstTrack } = module16;
-const { readDesign, tidyName } = module17;
+const { firstTrack } = module17;
+const { readDesign, tidyName } = module18;
 
 const TRACKS = 'ai-racers.tracks', CHOSEN = 'ai-racers.track';
 const FIRST = { id: 'first', own: false, ...firstTrack };
@@ -1048,22 +1159,33 @@ const FIRST = { id: 'first', own: false, ...firstTrack };
 function createLibrary(storage) {
   let own = [], chosen = FIRST.id, lasting = Boolean(storage);
 
+  const unsaved = new Set(); // the ids of tracks that found no room in the storage yet
+
   // Read again before each change: another window may have saved in the meantime.
   function read() {
-    if (!lasting) return;
+    if (!storage) return;
+    let stored = [];
     try {
       const { tracks } = JSON.parse(storage.getItem(TRACKS)) ?? {};
-      own = (Array.isArray(tracks) ? tracks : []).flatMap((t) => {
+      stored = (Array.isArray(tracks) ? tracks : []).flatMap((t) => {
         const design = readDesign(t);
         return design && typeof t.id === 'string' ? [{ id: t.id, own: true, ...design }] : [];
       });
-    } catch { own = []; }
+    } catch { /* nothing there that could be used */ }
+    const waiting = own.filter((t) => unsaved.has(t.id));
+    own = stored.map((t) => waiting.find((w) => w.id === t.id) ?? t);
+    own.push(...waiting.filter((w) => !own.includes(w)));
   }
-  function keep(key, value) {
-    if (!lasting) return;
-    try { storage.setItem(key, value); } catch { lasting = false; }
+  function write() {
+    try {
+      storage?.setItem(TRACKS, JSON.stringify({ version: 1, tracks: own.map(({ id, name, width, points }) => ({ id, name, width, points })) }));
+      lasting = Boolean(storage);
+      if (lasting) unsaved.clear();
+    } catch { lasting = false; }
   }
-  const write = () => keep(TRACKS, JSON.stringify({ version: 1, tracks: own.map(({ id, name, width, points }) => ({ id, name, width, points })) }));
+  function keepChosen() {
+    try { storage?.setItem(CHOSEN, chosen); } catch { lasting = false; }
+  }
   const list = () => [FIRST, ...own];
 
   function unique(name, id) {
@@ -1081,7 +1203,7 @@ function createLibrary(storage) {
     /** Whether the tracks outlast the page. */
     get lasting() { return lasting; },
     chosen: () => list().find((t) => t.id === chosen) ?? FIRST,
-    choose(id) { chosen = id; keep(CHOSEN, id); },
+    choose(id) { chosen = id; keepChosen(); },
     /** Saves a new track, or a new form of the one with this id. */
     save(design, id) {
       read();
@@ -1089,6 +1211,7 @@ function createLibrary(storage) {
       const track = { id: at < 0 ? newId(own) : id, own: true, ...design };
       track.name = unique(tidyName(design.name), track.id);
       if (at < 0) own.push(track); else own[at] = track;
+      unsaved.add(track.id);
       write();
       return track;
     },
@@ -1096,6 +1219,13 @@ function createLibrary(storage) {
       read();
       own = own.filter((t) => t.id !== id);
       write();
+    },
+    /** Tries once more to keep what found no room. */
+    retry() {
+      if (lasting || !storage) return;
+      read();
+      write();
+      if (lasting) keepChosen();
     },
     freeName() {
       const taken = new Set(list().map((t) => t.name));
@@ -1116,7 +1246,7 @@ return { createLibrary };
 })();
 
 // src/data/thin.js
-const module19 = (() => {
+const module20 = (() => {
 /** At most `most` of the points, evenly spread, always with the first and the last. */
 function thin(points, most) {
   if (points.length <= most) return points;
@@ -1126,14 +1256,14 @@ return { thin };
 })();
 
 // src/data/cars.js
-const module20 = (() => {
-// Trained cars as they are kept: { generation, history, best, brains }. That is
+const module21 = (() => {
+// Trained cars as they are kept: { setup, generation, history, best, brains }. That is
 // all a training needs to go on. What comes from a file or from the browser's
 // storage may hold anything, so it is looked over.
 const { weightCount } = module13;
-const { TRAINING } = module15;
-const { fromFile, readDesign } = module17;
-const { thin } = module19;
+const { readSetup, sizesOf } = module15;
+const { fromFile, readDesign } = module18;
+const { thin } = module20;
 
 const KIND = 'ai-racers cars';
 const MOST_RUNS = 200;   // of the history, enough for the charts
@@ -1143,8 +1273,9 @@ const HEAVIEST = 1e6;    // far beyond what training brings about
 const short = (v) => Math.round(v * 100) / 100;
 
 /** Turns a training into plain data. */
-function packCars({ generation, history, best, cars }) {
+function packCars({ setup, generation, history, best, cars }) {
   return {
+    setup,
     generation,
     brains: cars.map((c) => c.brain.weights),
     best: best && { generation: best.generation, metres: best.metres, time: best.time, score: best.score, finished: best.finished, weights: best.brain.weights },
@@ -1155,20 +1286,22 @@ function packCars({ generation, history, best, cars }) {
 const isCount = (v) => Number.isInteger(v) && v >= 1;
 const isAmount = (v) => Number.isFinite(v) && v >= 0;
 const isRun = (h) => h && isCount(h.generation) && isAmount(h.metres) && isAmount(h.time);
-const isBrain = (w) => Array.isArray(w) && w.length === weightCount(TRAINING.sizes) && w.every((v) => Number.isFinite(v) && Math.abs(v) <= HEAVIEST);
-const brainOf = (weights) => ({ sizes: TRAINING.sizes, weights: [...weights] });
+const isBrain = (w, sizes) => Array.isArray(w) && w.length === weightCount(sizes) && w.every((v) => Number.isFinite(v) && Math.abs(v) <= HEAVIEST);
 const runOf = ({ generation, metres, time, finished }) => ({ generation, metres, time, finished: finished === true });
 
 /** @returns what createTraining takes as `from`, or null if these are no cars */
 function readCars(value) {
   const { generation, brains, best, history } = value ?? {};
-  if (!isCount(generation)) return null;
-  if (!Array.isArray(brains) || !brains.length || brains.length > MOST_CARS || !brains.every(isBrain)) return null;
+  const setup = readSetup(value?.setup);
+  if (!setup || !isCount(generation)) return null;
+  const sizes = sizesOf(setup), brainOf = (weights) => ({ sizes, weights: [...weights] });
+  if (!Array.isArray(brains) || !brains.length || brains.length > MOST_CARS || !brains.every((w) => isBrain(w, sizes))) return null;
   if (!Array.isArray(history) || !history.every(isRun)) return null;
   if (history.some((h, i) => h.generation >= (history[i + 1]?.generation ?? generation))) return null; // in order, all of them over
   if (!best !== !history.length) return null;
-  if (best && !(isRun(best) && isAmount(best.score) && isBrain(best.weights))) return null;
+  if (best && !(isRun(best) && isAmount(best.score) && isBrain(best.weights, sizes))) return null;
   return {
+    setup,
     generation,
     brains: brains.map(brainOf),
     best: best ? { ...runOf(best), score: best.score, brain: brainOf(best.weights) } : null,
@@ -1194,9 +1327,9 @@ return { packCars, readCars, carsToFile, openFile };
 })();
 
 // src/data/garage.js
-const module21 = (() => {
+const module22 = (() => {
 // Keeps the trained cars of each track in the browser's storage.
-const { packCars, readCars } = module20;
+const { packCars, readCars } = module21;
 
 const keyOf = (id) => `ai-racers.cars.${id}`;
 
@@ -1234,10 +1367,10 @@ return { sameShape, createGarage };
 })();
 
 // src/app/chart.js
-const module22 = (() => {
+const module23 = (() => {
 // A small line chart: one value for each generation. The empty drawing stands
 // in page.html, this fills it in.
-const { thin } = module19;
+const { thin } = module20;
 
 const WIDTH = 228, HEIGHT = 56, EDGE = 5; // as in the viewBox there
 const MOST_POINTS = 200;
@@ -1280,7 +1413,7 @@ return { createChart };
 })();
 
 // src/app/draw.js
-const module23 = (() => {
+const module24 = (() => {
 // Everything that is painted on the canvas. The canvas is scaled so that one
 // unit is one metre of the ground.
 const { CAR } = module5;
@@ -1479,7 +1612,7 @@ return { nearness, fit, drawTrack, drawRays, drawCar, drawRival, drawPack, drawE
 })();
 
 // src/editor/stroke.js
-const module24 = (() => {
+const module25 = (() => {
 // Turns a line drawn by hand into the points of a track.
 const { buildTrack, even, soften } = module3;
 const { LIMITS, leastRadius, tightBends } = module4;
@@ -1535,12 +1668,12 @@ return { rounded, pointsFromStroke };
 })();
 
 // src/editor/editor.js
-const module25 = (() => {
+const module26 = (() => {
 // Drawing and changing a track, without anything of the page. All places are
 // in metres on the ground.
 const { checkTrack, LIMITS } = module4;
-const { firstTrack } = module16;
-const { pointsFromStroke, rounded } = module24;
+const { firstTrack } = module17;
+const { pointsFromStroke, rounded } = module25;
 
 const gap = (p, x, y) => Math.hypot(p[0] - x, p[1] - y);
 
@@ -1658,7 +1791,7 @@ return { createEditor };
 })();
 
 // src/app/page.js
-const module26 = (() => {
+const module27 = (() => {
 // Short ways to the elements of the page.
 const $ = (id) => document.getElementById(id);
 const write = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -1666,13 +1799,13 @@ return { $, write };
 })();
 
 // src/app/editor-panel.js
-const module27 = (() => {
+const module28 = (() => {
 // The part of the page where a track is drawn and changed.
-const { createEditor } = module25;
+const { createEditor } = module26;
 const { LIMITS } = module4;
 const { inField } = module11;
-const { drawEditor } = module23;
-const { $, write } = module26;
+const { drawEditor } = module24;
+const { $, write } = module27;
 
 const REACH = { mouse: 12, pen: 14, touch: 24 }; // pixels around a point that count as on it
 const HINTS = {
@@ -1770,7 +1903,7 @@ return { createEditorPanel };
 })();
 
 // src/app/files.js
-const module28 = (() => {
+const module29 = (() => {
 // Handing the user a file, and reading one.
 
 /** A file name that every system accepts. */
@@ -1795,11 +1928,37 @@ function readText(file) {
 return { fileName, download, readText };
 })();
 
+// src/app/guide.js
+const module30 = (() => {
+// The guide that lies over the track while it is open.
+const { $ } = module27;
+
+function createGuide() {
+  const guide = $('guide'), opener = $('show-guide');
+  function turn(open) {
+    guide.hidden = !open;
+    opener.setAttribute('aria-expanded', open);
+    if (open) guide.scrollTop = 0;
+    (open ? guide : opener).focus();
+  }
+  opener.addEventListener('click', () => turn(guide.hidden));
+  $('close-guide').addEventListener('click', () => turn(false));
+  // While it is open, no key means anything to the page behind it.
+  window.addEventListener('keydown', (e) => {
+    if (guide.hidden) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') turn(false);
+  }, true);
+  return { get open() { return !guide.hidden; } };
+}
+return { createGuide };
+})();
+
 // src/app/race-panel.js
-const module29 = (() => {
+const module31 = (() => {
 // What the page says about a race: the lap, who is ahead, the times.
 const { CONTEST, tellResult } = module10;
-const { $, write } = module26;
+const { $, write } = module27;
 
 const GO = 0.8; // seconds for which "Go" stays
 
@@ -1843,33 +2002,119 @@ function createRacePanel() {
 return { raceMessage, createRacePanel };
 })();
 
+// src/app/sensor-panel.js
+const module32 = (() => {
+// What the blue car sees, as a list with a bar for each sensor.
+const { nearness } = module24;
+const { $ } = module27;
+
+/** Where a sensor looks, in words. Angles to the right are positive. */
+function sensorName(angle) {
+  const degrees = Math.round((Math.abs(angle) * 180) / Math.PI), side = angle < 0 ? 'left' : 'right';
+  if (degrees === 0) return 'Ahead';
+  if (degrees === 45) return `Half ${side}`;
+  return degrees === 90 ? side[0].toUpperCase() + side.slice(1) : `${degrees}° ${side}`;
+}
+
+function createSensorPanel() {
+  let rows = [];
+  return function show({ readings, sensors }) {
+    if (rows.length !== readings.length) {
+      rows = readings.map(({ angle }) => {
+        const row = document.createElement('li');
+        row.innerHTML = `<span>${sensorName(angle)}</span><span class="distance"></span><span class="bar"><i></i></span>`;
+        return row;
+      });
+      $('sensors').replaceChildren(...rows);
+    }
+    readings.forEach((r, i) => {
+      const [, distance, bar] = rows[i].children, share = r.distance / sensors.range;
+      distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
+      bar.firstChild.style.transform = `scaleX(${share})`;
+      bar.firstChild.style.background = nearness(share);
+    });
+  };
+}
+return { sensorName, createSensorPanel };
+})();
+
+// src/app/settings-panel.js
+const module33 = (() => {
+// The sliders that tune the training.
+const { needsNewBrains, SETTINGS, USUAL } = module15;
+const { $ } = module27;
+
+const percent = (v) => `${Math.round(v * 100)}%`;
+const TOLD = {
+  count: ['Cars in a generation', String],
+  change: ['Share of a brain that changes', percent],
+  strength: ['Strength of a change', (v) => v.toFixed(1)],
+  sensors: ['Sensors', String],
+  range: ['Range of the sensors', (v) => `${v} m`],
+  cells: ['Cells in the brain', String],
+};
+
+/**
+ * @param on.tune gets { key: value } when a slider moves, on.startOver nothing
+ * @returns show(wanted, present): the setup on the sliders and the one of the cars
+ */
+function createSettingsPanel(on) {
+  const sliders = Object.entries(SETTINGS).map(([key, { low, high, step, built }]) => {
+    const row = document.createElement('div');
+    row.innerHTML = `<label for="set-${key}">${TOLD[key][0]}</label> <output id="set-${key}-value"></output>
+      <input id="set-${key}" type="range" min="${low}" max="${high}" step="${step}">`;
+    $(built ? 'settings-new' : 'settings-now').append(row);
+    const [slider] = row.getElementsByTagName('input'), [output] = row.getElementsByTagName('output');
+    slider.addEventListener('input', () => on.tune({ [key]: Number(slider.value) }));
+    return { key, slider, output };
+  });
+  $('use-settings').addEventListener('click', on.startOver);
+  $('usual-settings').addEventListener('click', () => on.tune(USUAL));
+
+  return function show(wanted, present) {
+    for (const { key, slider, output } of sliders) {
+      const told = TOLD[key][1](wanted[key]);
+      slider.value = wanted[key];
+      slider.setAttribute('aria-valuetext', told);
+      output.textContent = told;
+    }
+    $('use-settings').hidden = !needsNewBrains(wanted, present);
+    $('usual-settings').disabled = sliders.every(({ key }) => wanted[key] === USUAL[key]);
+  };
+}
+return { createSettingsPanel };
+})();
+
 // src/app/main.js
-const module30 = (() => {
+const module34 = (() => {
 const { buildTrack } = module3;
 const { checkTrack } = module4;
-const { createRacer, SENSORS, stepRacer } = module8;
+const { createRacer, stepRacer } = module8;
 const { createContest } = module10;
 const { createKeyboard, inField } = module11;
-const { createTraining, TRAINING } = module15;
+const { createTraining, TRAINING } = module16;
 const { brainDriver } = module13;
-const { firstTrack } = module16;
-const { createLibrary } = module18;
-const { toFile } = module17;
-const { carsToFile, openFile } = module20;
-const { createGarage, sameShape } = module21;
-const { createChart } = module22;
-const { drawCar, drawPack, drawRays, drawRival, drawTrack, fit, nearness } = module23;
-const { createEditorPanel } = module27;
-const { download, fileName, readText } = module28;
-const { $, write } = module26;
-const { createRacePanel, raceMessage } = module29;
+const { SETTINGS, sensorsOf, USUAL } = module15;
+const { firstTrack } = module17;
+const { createLibrary } = module19;
+const { toFile } = module18;
+const { carsToFile, openFile } = module21;
+const { createGarage, sameShape } = module22;
+const { createChart } = module23;
+const { drawCar, drawPack, drawRays, drawRival, drawTrack, fit } = module24;
+const { createEditorPanel } = module28;
+const { download, fileName, readText } = module29;
+const { createGuide } = module30;
+const { $, write } = module27;
+const { createRacePanel, raceMessage } = module31;
+const { createSensorPanel } = module32;
+const { createSettingsPanel } = module33;
 
 const STEP = 1 / 60;       // seconds of driving in one step of the simulation
 const MOST_CATCH_UP = 0.1; // after a pause the cars drive on from where they were
 const BUSY = 12;           // milliseconds of each picture for training at full speed
 const MOST_STEPS = 3000;   // and this many steps at most
 const KEEP_EVERY = 3000;   // milliseconds between two looks whether there are new cars to keep
-const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
 const PACES = { 'pace-1': 1, 'pace-5': 5, 'pace-max': Infinity };
 
 const canvas = $('view');
@@ -1880,18 +2125,20 @@ function storage() {
 }
 const library = createLibrary(storage()), garage = createGarage(storage());
 let mode = 'learn'; // or 'drive' or 'race'
+const guide = createGuide();
 
 // --- Cars learn --------------------------------------------------------------
 
 // What the cars learn on one track waits there while another one is chosen.
 // `kept` is the generation that lies in the garage.
 const trainings = new Map();
+let setup = USUAL; // on the sliders; what needs new brains may still wait for them
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
-/** Sets cars to work on a track: new ones, or those that `start` gives: { brains } or { from }. */
+/** Sets cars to work on a track: new ones, or those that `start` gives: { from }, or { brains, setup }. */
 function train(design, start = {}) {
   const track = buildTrack(design);
-  const entry = { design, track, training: createTraining(track, { ...start, seed: randomSeed() }), kept: 0 };
+  const entry = { design, track, training: createTraining(track, { setup, ...start, seed: randomSeed() }), kept: 0 };
   trainings.set(design.id, entry);
   return entry;
 }
@@ -1903,13 +2150,14 @@ function trainingFor(design) {
   return entry;
 }
 function keepCars() {
-  const { lasting } = garage;
+  const lasting = library.lasting && garage.lasting;
+  library.retry();
   for (const entry of trainings.values()) {
     if (entry.kept === entry.training.generation) continue;
     garage.keep(entry.design, entry.training);
     if (garage.lasting) entry.kept = entry.training.generation;
   }
-  if (lasting !== garage.lasting) showTracks();
+  if (lasting !== (library.lasting && garage.lasting)) showTracks();
 }
 window.addEventListener('pagehide', keepCars);
 
@@ -1918,15 +2166,17 @@ let running = true, pace = 1;
 
 // --- You drive, alone or in a race --------------------------------------------
 
-const keyboard = createKeyboard(window);
-let mine = createRacer(track, keyboard);
+const keyboard = createKeyboard(window, () => mode !== 'learn' && !editing());
+let mine = null; // your car
 let contest = null; // the race, if there is one
 const showRace = createRacePanel();
 
 function restart() {
-  contest = mode === 'race' && training.best ? createContest(track, keyboard, brainDriver(training.best.brain, SENSORS.range)) : null;
-  mine = contest ? contest.you.racer : createRacer(track, keyboard);
+  const sensors = sensorsOf(training.setup);
+  contest = mode === 'race' && training.best ? createContest(track, keyboard, brainDriver(training.best.brain, sensors.range), { sensors }) : null;
+  mine = contest ? contest.you.racer : createRacer(track, keyboard, sensors);
 }
+restart();
 $('restart').addEventListener('click', restart);
 window.addEventListener('keydown', (e) => {
   if (mode === 'learn' || editing() || inField(e) || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1967,17 +2217,35 @@ $('train').addEventListener('click', () => {
   running = !running;
   $('train').textContent = running ? 'Pause' : 'Train';
 });
-$('again').addEventListener('click', () => {
+function startOver() {
   if (training.history.length && !window.confirm('Start over with new cars? What these have learnt is lost.')) return;
   ({ track, training } = train(library.chosen()));
+  restart();
+  showSettings(setup, training.setup);
   if (!running) $('train').click();
-});
+}
+$('again').addEventListener('click', startOver);
 for (const id of Object.keys(PACES)) {
   $(id).addEventListener('click', () => {
     pace = PACES[id];
     for (const other of Object.keys(PACES)) $(other).setAttribute('aria-pressed', other === id);
   });
 }
+
+// --- Settings ----------------------------------------------------------------
+
+const showSettings = createSettingsPanel({
+  tune(part) {
+    setup = { ...setup, ...part };
+    // What the brains are built for waits for new cars.
+    training.tune(Object.fromEntries(Object.entries(part).filter(([key]) => !SETTINGS[key].built)));
+    trainings.get(library.chosen().id).kept = 0; // so that it is kept, too
+    showSettings(setup, training.setup);
+  },
+  startOver,
+});
+setup = training.setup;
+showSettings(setup, training.setup);
 
 // --- Tracks ------------------------------------------------------------------
 
@@ -1994,6 +2262,8 @@ function showTracks(note = '', good = false) {
 /** Puts the chosen track on the ground, with its training. */
 function useTrack() {
   ({ track, training } = trainingFor(library.chosen()));
+  setup = training.setup;
+  showSettings(setup, training.setup);
   owed = 0;
   restart();
   paint();
@@ -2006,7 +2276,7 @@ function keepTrack(design, id) {
   library.choose(saved.id);
   const old = trainings.get(saved.id);
   // On a changed track the cars start again with what they have learnt.
-  if (old && !(before && sameShape(before, saved))) train(saved, old.training.best ? { brains: old.training.cars.map((c) => c.brain) } : {});
+  if (old && !(before && sameShape(before, saved))) train(saved, { setup: old.training.setup, ...(old.training.best && { brains: old.training.cars.map((c) => c.brain) }) });
   useTrack();
 }
 
@@ -2097,12 +2367,7 @@ function showPanels() {
 }
 for (const m of MODES) $(`mode-${m}`).addEventListener('click', () => choose(m));
 
-const gauges = SENSOR_NAMES.map((name) => {
-  const row = document.createElement('li');
-  row.innerHTML = `<span>${name}</span><span class="distance"></span><span class="bar"><i></i></span>`;
-  $('sensors').append(row);
-  return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
-});
+const showSensors = createSensorPanel();
 
 // The track is painted once for each size of the window.
 const backdrop = document.createElement('canvas');
@@ -2148,12 +2413,7 @@ function show() {
   drawCar(ctx, racer.car);
 
   write('speed', String(Math.round(Math.abs(mine.car.speed) * 3.6)));
-  racer.readings.forEach((r, i) => {
-    const share = r.distance / racer.sensors.range;
-    gauges[i].distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
-    gauges[i].bar.style.transform = `scaleX(${share})`;
-    gauges[i].bar.style.background = nearness(share);
-  });
+  showSensors(racer);
   let message = '';
   if (racing) {
     showRace(contest);
@@ -2170,7 +2430,7 @@ function frame() {
   const now = performance.now();
   const passed = Math.min((now - last) / 1000, MOST_CATCH_UP);
   last = now;
-  if (editing()) {
+  if (editing() || (guide.open && mode !== 'learn')) {
     // Everything waits.
   } else if (mode === 'race') {
     for (owed += passed; owed >= STEP - 1e-9; owed -= STEP) contest?.step(STEP);

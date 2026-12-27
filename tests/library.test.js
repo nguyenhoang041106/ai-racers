@@ -136,3 +136,67 @@ test('names are trimmed, cut to a sensible length, and never empty', () => {
 test('points that lie on one spot are no design, for nothing can be built from them', () => {
   assert.equal(readDesign({ ...OVAL, points: Array(9).fill([50, 50]) }), null);
 });
+
+test('when there is room again the tracks are kept after all', () => {
+  const kept = new Map(), shelf = { full: true, getItem: (k) => kept.get(k) ?? null, setItem(k, v) { if (this.full && v.length > 20) throw new Error('full'); kept.set(k, v); } };
+  const l = createLibrary(shelf), { id } = l.save({ ...firstTrack, name: 'Drawn' });
+  l.choose(id); // short enough to fit, which says nothing about the tracks
+  assert.equal(l.lasting, false);
+  l.retry();
+  assert.equal(l.lasting, false);
+  assert.equal(l.chosen().name, 'Drawn', 'still there while the page is open');
+  shelf.full = false;
+  l.retry();
+  assert.equal(l.lasting, true);
+  assert.equal(createLibrary(shelf).chosen().name, 'Drawn');
+});
+
+test('trying again does nothing while all is well, or without any storage', () => {
+  let writes = 0;
+  createLibrary({ getItem: () => null, setItem: () => { writes++; } }).retry();
+  assert.equal(writes, 0);
+  const none = createLibrary(null);
+  none.retry();
+  assert.equal(none.lasting, false);
+});
+
+test('tracks that another window saved while this one had no room are not lost', async () => {
+  const kept = new Map(), shelf = { full: false, getItem: (k) => kept.get(k) ?? null, setItem(k, v) { if (this.full) throw new Error('full'); kept.set(k, v); } };
+  const a = createLibrary(shelf), b = createLibrary(shelf);
+  shelf.full = true;
+  a.save({ ...firstTrack, name: 'Mine' });
+  shelf.full = false;
+  await new Promise((done) => setTimeout(done, 5)); // the time of saving is the id
+  b.save({ ...firstTrack, name: 'Theirs' });
+  a.retry();
+  assert.deepEqual(createLibrary(shelf).list().map((t) => t.name), ['First track', 'Theirs', 'Mine']);
+});
+
+const shelfOf = () => {
+  const kept = new Map();
+  return { full: false, getItem: (k) => kept.get(k) ?? null, setItem(k, v) { if (this.full) throw new Error('full'); kept.set(k, v); } };
+};
+
+test('what was done without room is done once there is some: changed, chosen, removed', () => {
+  const shelf = shelfOf(), l = createLibrary(shelf);
+  const a = l.save({ ...OVAL, name: 'Changed' });
+  shelf.full = true;
+  l.save({ ...OVAL, name: 'Changed', width: 15 }, a.id);
+  const b = l.save({ ...OVAL, name: 'Dropped' }), c = l.save({ ...OVAL, name: 'Chosen' });
+  l.remove(b.id);
+  l.choose(c.id);
+  assert.deepEqual(l.list().slice(1).map((t) => [t.name, t.width]), [['Changed', 15], ['Chosen', 12]]);
+  shelf.full = false;
+  l.retry();
+  const later = createLibrary(shelf);
+  assert.deepEqual(later.list().slice(1).map((t) => [t.name, t.width]), [['Changed', 15], ['Chosen', 12]]);
+  assert.equal(later.chosen().name, 'Chosen');
+});
+
+test('a track removed in another window stays removed', () => {
+  const shelf = shelfOf(), a = createLibrary(shelf);
+  const { id } = a.save({ ...OVAL, name: 'Gone' });
+  createLibrary(shelf).remove(id);
+  a.save({ ...OVAL, name: 'New' });
+  assert.deepEqual(createLibrary(shelf).list().map((t) => t.name), ['First track', 'New']);
+});

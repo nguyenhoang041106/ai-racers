@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTraining, TRAINING } from '../src/learn/training.js';
+import { USUAL } from '../src/learn/setup.js';
 import { buildTrack } from '../src/sim/track.js';
 import { firstTrack } from '../src/data/first-track.js';
 
@@ -14,7 +15,8 @@ const FLAT_OUT = brain([0, 0, 0, 0, 0, 0, 9], [0, 0, 0, 0, 0, 0, 0]);
 const PARKED = brain([0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]);
 const BACKWARDS = brain([0, 0, 0, 0, 0, 0, -9], [0, 0, 0, 0, 0, 0, 0]);
 
-const training = (brains, more = {}) => createTraining(track, { count: brains?.length ?? 12, brains, seed: 1, ...more });
+const training = (brains, more = {}) => createTraining(track, { setup: { ...USUAL, count: brains?.length ?? 12 }, brains, seed: 1, ...more });
+const small = (count) => ({ setup: { ...USUAL, count } });
 /** Runs to the end of the present generation. */
 function finish(t) {
   const { generation } = t;
@@ -78,7 +80,7 @@ test('the best brain leads the next generation and drives the very same run agai
   const t = training([FLAT_OUT, SAFE, PARKED, FASTER, FLAT_OUT, PARKED, FLAT_OUT, PARKED]);
   const first = finish(t);
   assert.deepEqual(t.cars[0].racer.car.crashed, false);
-  assert.equal(t.cars[0].brain, first.brain);
+  assert.equal(t.cars[0].brain, t.best.brain);
   assert.equal(t.cars[0].champion, true);
   assert.equal(t.cars.filter((c) => c.champion).length, 1);
   const champion = t.cars[0];
@@ -87,7 +89,7 @@ test('the best brain leads the next generation and drives the very same run agai
 });
 
 test('the best run is never lost from one generation to the next', () => {
-  const t = training(null, { count: 20 });
+  const t = training(null, small(20));
   for (let g = 0; g < 12; g++) finish(t);
   assert.equal(t.generation, 13);
   assert.equal(t.history.length, 12);
@@ -99,7 +101,7 @@ test('the best run is never lost from one generation to the next', () => {
 });
 
 test('the best run tells the generation that first drove it', () => {
-  const t = training([SAFE, PARKED, PARKED, PARKED, PARKED, PARKED, PARKED, PARKED], { count: 8 });
+  const t = training([SAFE, PARKED, PARKED, PARKED, PARKED, PARKED, PARKED, PARKED]);
   const { score } = finish(t);
   finish(t);
   assert.equal(t.best.generation, t.best.score === score ? 1 : 2);
@@ -114,7 +116,7 @@ test('the leader is the car still driving that has come furthest', () => {
 });
 
 test('the same seed gives the same training, another seed another', () => {
-  const run = (seed) => { const t = training(null, { count: 10, seed }); finish(t); finish(t); return t.history.map((h) => h.score); };
+  const run = (seed) => { const t = training(null, { ...small(10), seed }); finish(t); finish(t); return t.history.map((h) => h.score); };
   assert.deepEqual(run(5), run(5));
   assert.notDeepEqual(run(5), run(6));
 });
@@ -144,4 +146,75 @@ test('a car that only crawls round is stopped at the time limit', () => {
   const run = finish(training([crawl]));
   assert.equal(run.finished, false);
   assert.ok(Math.abs(run.time - TRAINING.limit) < 0.1, `${run.time} s`);
+});
+
+test('the setup decides how many cars there are, what they see and how large their brains are', () => {
+  const t = createTraining(track, { setup: { ...USUAL, count: 20, sensors: 9, range: 30, cells: 3 }, seed: 1 });
+  assert.equal(t.cars.length, 20);
+  for (const { racer, brain: { sizes, weights } } of t.cars) {
+    assert.equal(racer.readings.length, 9);
+    assert.ok(racer.readings.every((r) => r.distance <= 30));
+    assert.deepEqual(sizes, [10, 3, 2]);
+    assert.equal(weights.length, 41);
+  }
+  finish(t);
+  assert.equal(t.cars.length, 20);
+  assert.ok(t.cars.every((c) => c.racer.readings.length === 9 && c.brain.weights.length === 41));
+});
+
+test('a distance is judged by the range of the setup, not the usual one', () => {
+  // This one drives only while it sees nothing within range ahead.
+  const wary = brain([0, 0, 50, 0, 0, 0, -49.9], [0, 0, 0, 0, 0, 0, 0]);
+  const speed = (range) => {
+    const t = training([wary], { setup: { ...USUAL, count: 1, range } });
+    t.step(DT);
+    return t.cars[0].racer.car.speed;
+  };
+  assert.ok(speed(20) > 0, 'free as far as it sees');
+  assert.ok(speed(100) <= 0, 'it sees the wall at the end of the straight');
+});
+
+test('without a setup the usual one holds', () => {
+  assert.deepEqual(createTraining(track).setup, USUAL);
+  assert.equal(createTraining(track).cars.length, USUAL.count);
+});
+
+test('new numbers for breeding wait for the next generation; the cars on the track drive on', () => {
+  const t = training(null, small(20)), { cars } = t;
+  t.step(DT);
+  t.tune({ count: 30, change: 0.5, strength: 1 });
+  assert.equal(t.cars, cars);
+  assert.equal(t.cars.length, 20);
+  finish(t);
+  assert.equal(t.cars.length, 30);
+  assert.equal(t.generation, 2);
+  assert.deepEqual(t.setup, { ...USUAL, count: 30, change: 0.5, strength: 1 });
+});
+
+test('what the setup says about mutation reaches the children', () => {
+  const run = (change) => { const t = training(null, { setup: { ...USUAL, count: 20, change } }); finish(t); return t.cars.map((c) => c.brain.weights); };
+  assert.notDeepEqual(run(0.05), run(0.5));
+});
+
+test('tuning one training leaves the others and the usual setup alone', () => {
+  const setup = { ...USUAL }, a = createTraining(track, { setup }), b = createTraining(track, { setup });
+  a.tune({ count: 100 });
+  assert.equal(b.setup.count, 60);
+  assert.equal(setup.count, 60);
+  assert.equal(USUAL.count, 60);
+});
+
+test('what a brain is built for cannot be tuned under way', () => {
+  const t = training(null, small(20));
+  assert.throws(() => t.tune({ sensors: 7 }), /new brains/);
+  assert.deepEqual(t.setup, { ...USUAL, count: 20 });
+});
+
+test('of all the generations only the best run keeps its brain, so that a long training does not fill the memory', () => {
+  const t = training(null, { ...small(10), seed: 3 });
+  for (let i = 0; i < 4; i++) finish(t);
+  assert.ok(t.history.every((h) => !('brain' in h)));
+  assert.ok(t.best.brain);
+  const { brain, ...run } = t.best;
+  assert.deepEqual(t.history.find((h) => h.generation === t.best.generation), run);
 });

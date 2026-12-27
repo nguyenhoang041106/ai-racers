@@ -11,8 +11,8 @@ export const CONTEST = {
 };
 const BESIDE = CAR.width + 0.4; // metres from the middle of one car to the other at the start
 
-const entrant = (track, driver) => ({
-  racer: createRacer(track, driver),
+const entrant = (track, driver, sensors) => ({
+  racer: createRacer(track, driver, sensors),
   progress: startProgress(),
   metres: 0,        // where it is now, below 0 behind the start
   laps: [],         // seconds for each lap that is done
@@ -20,7 +20,8 @@ const entrant = (track, driver) => ({
   time: 0,
 });
 
-export function createContest(track, you, best, { laps = CONTEST.laps, countdown = CONTEST.countdown } = {}) {
+/** @param sensors those of the best car, the usual ones if left out */
+export function createContest(track, you, best, { sensors, laps = CONTEST.laps, countdown = CONTEST.countdown } = {}) {
   const goal = laps * track.length, { start } = track;
   // You stand to the right of the best car, which starts just as it trained.
   const beside = { ...start, x: start.x - BESIDE * Math.sin(start.heading), y: start.y + BESIDE * Math.cos(start.heading) };
@@ -41,7 +42,7 @@ export function createContest(track, you, best, { laps = CONTEST.laps, countdown
     wait: countdown,
     time: 0,
     you: entrant({ ...track, start: beside }, you),
-    best: entrant(track, best),
+    best: entrant(track, best, sensors),
     winner: null, // then 'you', 'best' or 'draw'
     step(dt) {
       held ??= Math.round(countdown / dt);

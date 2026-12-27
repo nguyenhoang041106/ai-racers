@@ -1,28 +1,31 @@
 import { buildTrack } from '../sim/track.js';
 import { checkTrack } from '../sim/check-track.js';
-import { createRacer, SENSORS, stepRacer } from '../sim/race.js';
+import { createRacer, stepRacer } from '../sim/race.js';
 import { createContest } from '../sim/contest.js';
 import { createKeyboard, inField } from '../drivers/keyboard.js';
 import { createTraining, TRAINING } from '../learn/training.js';
 import { brainDriver } from '../learn/brain.js';
+import { SETTINGS, sensorsOf, USUAL } from '../learn/setup.js';
 import { firstTrack } from '../data/first-track.js';
 import { createLibrary } from '../data/library.js';
 import { toFile } from '../data/design.js';
 import { carsToFile, openFile } from '../data/cars.js';
 import { createGarage, sameShape } from '../data/garage.js';
 import { createChart } from './chart.js';
-import { drawCar, drawPack, drawRays, drawRival, drawTrack, fit, nearness } from './draw.js';
+import { drawCar, drawPack, drawRays, drawRival, drawTrack, fit } from './draw.js';
 import { createEditorPanel } from './editor-panel.js';
 import { download, fileName, readText } from './files.js';
+import { createGuide } from './guide.js';
 import { $, write } from './page.js';
 import { createRacePanel, raceMessage } from './race-panel.js';
+import { createSensorPanel } from './sensor-panel.js';
+import { createSettingsPanel } from './settings-panel.js';
 
 const STEP = 1 / 60;       // seconds of driving in one step of the simulation
 const MOST_CATCH_UP = 0.1; // after a pause the cars drive on from where they were
 const BUSY = 12;           // milliseconds of each picture for training at full speed
 const MOST_STEPS = 3000;   // and this many steps at most
 const KEEP_EVERY = 3000;   // milliseconds between two looks whether there are new cars to keep
-const SENSOR_NAMES = ['Left', 'Half left', 'Ahead', 'Half right', 'Right'];
 const PACES = { 'pace-1': 1, 'pace-5': 5, 'pace-max': Infinity };
 
 const canvas = $('view');
@@ -33,18 +36,20 @@ function storage() {
 }
 const library = createLibrary(storage()), garage = createGarage(storage());
 let mode = 'learn'; // or 'drive' or 'race'
+const guide = createGuide();
 
 // --- Cars learn --------------------------------------------------------------
 
 // What the cars learn on one track waits there while another one is chosen.
 // `kept` is the generation that lies in the garage.
 const trainings = new Map();
+let setup = USUAL; // on the sliders; what needs new brains may still wait for them
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
-/** Sets cars to work on a track: new ones, or those that `start` gives: { brains } or { from }. */
+/** Sets cars to work on a track: new ones, or those that `start` gives: { from }, or { brains, setup }. */
 function train(design, start = {}) {
   const track = buildTrack(design);
-  const entry = { design, track, training: createTraining(track, { ...start, seed: randomSeed() }), kept: 0 };
+  const entry = { design, track, training: createTraining(track, { setup, ...start, seed: randomSeed() }), kept: 0 };
   trainings.set(design.id, entry);
   return entry;
 }
@@ -56,13 +61,14 @@ function trainingFor(design) {
   return entry;
 }
 function keepCars() {
-  const { lasting } = garage;
+  const lasting = library.lasting && garage.lasting;
+  library.retry();
   for (const entry of trainings.values()) {
     if (entry.kept === entry.training.generation) continue;
     garage.keep(entry.design, entry.training);
     if (garage.lasting) entry.kept = entry.training.generation;
   }
-  if (lasting !== garage.lasting) showTracks();
+  if (lasting !== (library.lasting && garage.lasting)) showTracks();
 }
 window.addEventListener('pagehide', keepCars);
 
@@ -71,15 +77,17 @@ let running = true, pace = 1;
 
 // --- You drive, alone or in a race --------------------------------------------
 
-const keyboard = createKeyboard(window);
-let mine = createRacer(track, keyboard);
+const keyboard = createKeyboard(window, () => mode !== 'learn' && !editing());
+let mine = null; // your car
 let contest = null; // the race, if there is one
 const showRace = createRacePanel();
 
 function restart() {
-  contest = mode === 'race' && training.best ? createContest(track, keyboard, brainDriver(training.best.brain, SENSORS.range)) : null;
-  mine = contest ? contest.you.racer : createRacer(track, keyboard);
+  const sensors = sensorsOf(training.setup);
+  contest = mode === 'race' && training.best ? createContest(track, keyboard, brainDriver(training.best.brain, sensors.range), { sensors }) : null;
+  mine = contest ? contest.you.racer : createRacer(track, keyboard, sensors);
 }
+restart();
 $('restart').addEventListener('click', restart);
 window.addEventListener('keydown', (e) => {
   if (mode === 'learn' || editing() || inField(e) || e.key.toLowerCase() !== 'r' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -120,17 +128,35 @@ $('train').addEventListener('click', () => {
   running = !running;
   $('train').textContent = running ? 'Pause' : 'Train';
 });
-$('again').addEventListener('click', () => {
+function startOver() {
   if (training.history.length && !window.confirm('Start over with new cars? What these have learnt is lost.')) return;
   ({ track, training } = train(library.chosen()));
+  restart();
+  showSettings(setup, training.setup);
   if (!running) $('train').click();
-});
+}
+$('again').addEventListener('click', startOver);
 for (const id of Object.keys(PACES)) {
   $(id).addEventListener('click', () => {
     pace = PACES[id];
     for (const other of Object.keys(PACES)) $(other).setAttribute('aria-pressed', other === id);
   });
 }
+
+// --- Settings ----------------------------------------------------------------
+
+const showSettings = createSettingsPanel({
+  tune(part) {
+    setup = { ...setup, ...part };
+    // What the brains are built for waits for new cars.
+    training.tune(Object.fromEntries(Object.entries(part).filter(([key]) => !SETTINGS[key].built)));
+    trainings.get(library.chosen().id).kept = 0; // so that it is kept, too
+    showSettings(setup, training.setup);
+  },
+  startOver,
+});
+setup = training.setup;
+showSettings(setup, training.setup);
 
 // --- Tracks ------------------------------------------------------------------
 
@@ -147,6 +173,8 @@ function showTracks(note = '', good = false) {
 /** Puts the chosen track on the ground, with its training. */
 function useTrack() {
   ({ track, training } = trainingFor(library.chosen()));
+  setup = training.setup;
+  showSettings(setup, training.setup);
   owed = 0;
   restart();
   paint();
@@ -159,7 +187,7 @@ function keepTrack(design, id) {
   library.choose(saved.id);
   const old = trainings.get(saved.id);
   // On a changed track the cars start again with what they have learnt.
-  if (old && !(before && sameShape(before, saved))) train(saved, old.training.best ? { brains: old.training.cars.map((c) => c.brain) } : {});
+  if (old && !(before && sameShape(before, saved))) train(saved, { setup: old.training.setup, ...(old.training.best && { brains: old.training.cars.map((c) => c.brain) }) });
   useTrack();
 }
 
@@ -250,12 +278,7 @@ function showPanels() {
 }
 for (const m of MODES) $(`mode-${m}`).addEventListener('click', () => choose(m));
 
-const gauges = SENSOR_NAMES.map((name) => {
-  const row = document.createElement('li');
-  row.innerHTML = `<span>${name}</span><span class="distance"></span><span class="bar"><i></i></span>`;
-  $('sensors').append(row);
-  return { distance: row.querySelector('.distance'), bar: row.querySelector('i') };
-});
+const showSensors = createSensorPanel();
 
 // The track is painted once for each size of the window.
 const backdrop = document.createElement('canvas');
@@ -301,12 +324,7 @@ function show() {
   drawCar(ctx, racer.car);
 
   write('speed', String(Math.round(Math.abs(mine.car.speed) * 3.6)));
-  racer.readings.forEach((r, i) => {
-    const share = r.distance / racer.sensors.range;
-    gauges[i].distance.textContent = r.hit ? `${r.distance.toFixed(1)} m` : `${r.distance} m or more`;
-    gauges[i].bar.style.transform = `scaleX(${share})`;
-    gauges[i].bar.style.background = nearness(share);
-  });
+  showSensors(racer);
   let message = '';
   if (racing) {
     showRace(contest);
@@ -323,7 +341,7 @@ function frame() {
   const now = performance.now();
   const passed = Math.min((now - last) / 1000, MOST_CATCH_UP);
   last = now;
-  if (editing()) {
+  if (editing() || (guide.open && mode !== 'learn')) {
     // Everything waits.
   } else if (mode === 'race') {
     for (owed += passed; owed >= STEP - 1e-9; owed -= STEP) contest?.step(STEP);

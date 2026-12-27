@@ -18,8 +18,10 @@ main { position: relative; min-width: 0; min-height: 0; }
   background: var(--ink); color: #fff; font-size: 17px; text-align: center;
 }
 aside { background: var(--panel); padding: 20px 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
-#learn, #drive, #editor { display: grid; gap: 22px; }
+#learn, #drive, #race, #editor { display: grid; gap: 22px; }
 section > * + * { margin-top: 10px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+header button { width: auto; padding: 5px 10px; font-weight: 400; }
 h1 { font-size: 17px; font-weight: 650; margin: 0; }
 h2 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 0 0 8px; }
 p { margin: 0; }
@@ -27,6 +29,21 @@ p { margin: 0; }
 .figure output { font-size: 52px; line-height: 1; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 #sensors { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 #sensors li { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
+h3 { font-size: 13px; font-weight: 600; color: var(--quiet); margin: 14px 0 6px; }
+summary { cursor: pointer; font-weight: 600; }
+#settings > div { display: grid; gap: 10px; }
+#settings > div > div { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
+#settings input { grid-column: 1 / -1; }
+#settings output { font-variant-numeric: tabular-nums; }
+#settings > button { margin-top: 12px; }
+#guide { position: absolute; inset: 0; overflow-y: auto; padding: 0 32px 40px; background: var(--panel); outline: 0; }
+#guide > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+#guide header { position: sticky; top: 0; padding: 20px 0 12px; background: var(--panel); }
+#guide h2 { font-size: 24px; font-weight: 650; color: var(--ink); margin: 0; }
+#guide h3 { font-size: 16px; color: var(--ink); margin-top: 26px; }
+#guide p + p, #guide p + dl { margin-top: 12px; }
+#guide ol { padding-left: 22px; }
+#guide li + li { margin-top: 6px; }
 #sensors .distance { font-variant-numeric: tabular-nums; }
 #sensors .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 #sensors .bar i { display: block; height: 100%; width: 100%; transform-origin: left; }
@@ -81,7 +98,8 @@ button.plain:disabled:hover { background: var(--line); }
 .choice button { padding: 5px 8px; border-radius: 4px; background: none; color: var(--ink); font-weight: 400; }
 .choice button:hover { background: #c8d0bc; }
 .choice button[aria-pressed="true"] { background: #fff; font-weight: 600; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--car); outline-offset: 2px; }
 @media (max-width: 760px) {
   body { grid-template: minmax(260px, 55vh) auto / minmax(0, 1fr); height: auto; }
+  #guide { position: fixed; z-index: 1; padding: 0 20px 32px; }
 }

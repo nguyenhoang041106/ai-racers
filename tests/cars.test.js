@@ -5,12 +5,13 @@ import { createGarage } from '../src/data/garage.js';
 import { toFile } from '../src/data/design.js';
 import { firstTrack } from '../src/data/first-track.js';
 import { buildTrack } from '../src/sim/track.js';
+import { SETTINGS, USUAL } from '../src/learn/setup.js';
 import { createTraining } from '../src/learn/training.js';
 
 const DT = 1 / 60;
 const track = buildTrack(firstTrack);
 const finish = (t) => { const { generation } = t; while (t.generation === generation) t.step(DT); return t.history.at(-1); };
-const trained = createTraining(track, { count: 12, seed: 3 });
+const trained = createTraining(track, { setup: { ...USUAL, count: 20 }, seed: 3 });
 for (let i = 0; i < 4; i++) finish(trained);
 const again = (value) => JSON.parse(JSON.stringify(value));
 const packed = () => again(packCars(trained));
@@ -33,7 +34,7 @@ test('a training that was packed goes on where it was', () => {
   assert.deepEqual(back.history.map((h) => [h.generation, h.finished]), trained.history.map((h) => [h.generation, h.finished]));
   back.history.forEach((h, i) => assert.ok(Math.abs(h.metres - trained.history[i].metres) < 0.01 && Math.abs(h.time - trained.history[i].time) < 0.01));
   assert.equal(back.cars[0].champion, true);
-  assert.equal(back.driving(), 12);
+  assert.equal(back.driving(), 20);
 });
 
 test('the best car drives exactly the same run after packing', () => {
@@ -61,11 +62,42 @@ test('what a training starts from is left as it was', () => {
 });
 
 test('a training in its first generation can be packed too', () => {
-  const back = createTraining(track, { from: readCars(again(packCars(createTraining(track, { count: 5 })))) });
+  const back = createTraining(track, { from: readCars(again(packCars(createTraining(track, { setup: { ...USUAL, count: 25 } })))) });
   assert.equal(back.generation, 1);
   assert.equal(back.best, null);
-  assert.equal(back.cars.length, 5);
+  assert.equal(back.cars.length, 25);
   assert.equal(back.cars[0].champion, false);
+});
+
+test('the setup is packed with the cars, and they go on with it', () => {
+  const setup = { count: 20, change: 0.35, strength: 0.7, sensors: 7, range: 40, cells: 9 };
+  const t = createTraining(track, { setup, seed: 2 });
+  finish(t);
+  const read = readCars(again(packCars(t)));
+  assert.deepEqual(read.setup, setup);
+  const back = createTraining(track, { from: read }), champion = back.cars[0];
+  assert.deepEqual(back.setup, setup);
+  assert.equal(champion.racer.readings.length, 7);
+  assert.deepEqual(champion.brain.sizes, [8, 9, 2]);
+  finish(back);
+  assert.equal(champion.time, t.history.at(-1).time);
+});
+
+test('cars that an earlier version kept have no setup and get the usual one', () => {
+  const old = packed();
+  delete old.setup;
+  assert.deepEqual(readCars(old).setup, USUAL);
+  old.brains[0].push(1);
+  assert.equal(readCars(old), null);
+});
+
+test('a pack that was just made smaller or larger keeps all its cars until the next generation', () => {
+  const t = createTraining(track, { setup: { ...USUAL, count: 20 }, seed: 2 });
+  t.tune({ count: 30 });
+  const back = createTraining(track, { from: readCars(again(packCars(t))) });
+  assert.equal(back.cars.length, 20);
+  finish(back);
+  assert.equal(back.cars.length, 30);
 });
 
 test('a long history is thinned, with the first and the last generation kept', () => {
@@ -80,6 +112,12 @@ test('a long history is thinned, with the first and the last generation kept', (
 test('sixty cars take less than 120 KB', () => {
   const size = JSON.stringify(packCars(createTraining(track))).length;
   assert.ok(size < 120000, `${size} characters`);
+});
+
+test('even the largest pack with the largest brains takes little of the 5 MB a browser gives', () => {
+  const setup = Object.fromEntries(Object.entries(SETTINGS).map(([key, { high }]) => [key, high]));
+  const size = JSON.stringify(packCars(createTraining(track, { setup }))).length;
+  assert.ok(size < 600000, `${size} characters`);
 });
 
 test('anything else is turned down', () => {
@@ -109,6 +147,9 @@ test('anything else is turned down', () => {
     'a history with a bad number': (c) => { c.history[1].metres = null; },
     'a history out of order': (c) => { c.history.reverse(); },
     'a history that goes on into the future': (c) => { c.history.at(-1).generation = c.generation; },
+    'a setup beyond its limits': (c) => { c.setup.count = 5000; },
+    'a setup for other brains': (c) => { c.setup.sensors = 7; },
+    'a setup that is nothing': (c) => { c.setup = null; },
     'a best without a history': (c) => { c.history = []; },
     'a history without its best': (c) => { c.best = null; },
   };
@@ -122,7 +163,7 @@ test('what is read is a clean copy', () => {
   const c = packed();
   c.extra = 1; c.best.extra = 1; c.best.finished = 'yes';
   const read = readCars(c);
-  assert.deepEqual(Object.keys(read).sort(), ['best', 'brains', 'generation', 'history']);
+  assert.deepEqual(Object.keys(read).sort(), ['best', 'brains', 'generation', 'history', 'setup']);
   assert.equal('extra' in read.best, false);
   assert.equal(read.best.finished, false);
   c.brains[0][0] = 99;

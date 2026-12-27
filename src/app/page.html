@@ -11,11 +11,42 @@
 </head>
 <body>
 <main>
-  <canvas id="view" role="img" aria-label="The track from above, with the cars and the five distance sensors of the blue one"></canvas>
+  <canvas id="view" role="img" aria-label="The track from above, with the cars and the distance sensors of the blue one"></canvas>
   <p id="message" role="status" hidden></p>
+  <article id="guide" aria-labelledby="guide-title" tabindex="-1" hidden>
+    <header>
+      <h2 id="guide-title">How it works</h2>
+      <button id="close-guide" type="button">Close</button>
+    </header>
+    <p>Nobody has told these cars how to drive. Each has a few sensors that measure how far away the walls are, and a small brain that turns those distances and its speed into throttle and steering. At first the brains are random, so most cars hit a wall at once.</p>
+    <p>When the last car is out, the next generation starts. The brains that got furthest stay, slightly changed copies of them take most of the other places, and a few new random ones join. After some generations a car gets round, and from then on they become faster.</p>
+    <h3>Cars learn</h3>
+    <ol>
+      <li>Watch the blue car. It is the best of the last generation; the coloured lines are its sensors.</li>
+      <li>Press <b>Fastest</b> to skip ahead. After about ten generations there is usually a car that does two laps without touching a wall.</li>
+      <li>The charts show how far each generation came, and later its time.</li>
+    </ol>
+    <h3>You drive, and Race</h3>
+    <p><b>You drive</b> is for practice. <b>Race</b> puts you in the blue car against the best car trained so far, in amber: three laps, and whoever hits the wall is out. Too easy? Let the cars learn for longer.</p>
+    <dl>
+      <dt><kbd>↑</kbd></dt><dd>Throttle</dd>
+      <dt><kbd>↓</kbd></dt><dd>Brake, then reverse</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd>
+      <dt><kbd>R</kbd></dt><dd>Back to the start, or the race again</dd>
+    </dl>
+    <h3>Tracks</h3>
+    <p>Press <b>Draw new</b> and draw one loop with the mouse button held down. Then drag its points until it looks right, and save it. Every track has its own cars.</p>
+    <h3>Settings</h3>
+    <p>Under <b>Settings</b> you can change how the cars learn: how many there are, how much the copies change, what the sensors see and how large the brains are. The usual values are a good choice; with few cars, tiny changes or only three sensors learning can take very long or never get round. New sensors and brains need new cars, so you press <b>Start over</b> for them, and what the present ones have learnt is lost.</p>
+    <h3>What is kept</h3>
+    <p>Tracks and cars stay in this browser on this computer and go on where they stopped. Clearing the browser's data deletes them. <b>Save cars to file</b> and <b>Save to file</b> make a copy that <b>Open file</b> brings back, here or on another computer. Nothing is ever sent anywhere.</p>
+  </article>
 </main>
 <aside>
-  <h1>AI racers</h1>
+  <header>
+    <h1>AI racers</h1>
+    <button id="show-guide" type="button" class="plain" aria-expanded="false" aria-controls="guide">How it works</button>
+  </header>
   <section id="tracks">
     <h2><label for="track">Track</label></h2>
     <select id="track"></select>
@@ -83,6 +114,15 @@
         <button id="pace-max" type="button" aria-pressed="false">Fastest</button>
       </div>
       <label><input id="only-best" type="checkbox"> Show only the best car</label>
+      <details id="settings">
+        <summary>Settings</summary>
+        <h3>From the next generation on</h3>
+        <div id="settings-now"></div>
+        <h3>Only with new cars</h3>
+        <div id="settings-new"></div>
+        <button id="use-settings" type="button" hidden>Start over with these</button>
+        <button id="usual-settings" type="button" class="plain" disabled>Back to the usual settings</button>
+      </details>
     </section>
     <section>
       <h2>Best run so far</h2>

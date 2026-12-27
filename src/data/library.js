@@ -10,22 +10,33 @@ const FIRST = { id: 'first', own: false, ...firstTrack };
 export function createLibrary(storage) {
   let own = [], chosen = FIRST.id, lasting = Boolean(storage);
 
+  const unsaved = new Set(); // the ids of tracks that found no room in the storage yet
+
   // Read again before each change: another window may have saved in the meantime.
   function read() {
-    if (!lasting) return;
+    if (!storage) return;
+    let stored = [];
     try {
       const { tracks } = JSON.parse(storage.getItem(TRACKS)) ?? {};
-      own = (Array.isArray(tracks) ? tracks : []).flatMap((t) => {
+      stored = (Array.isArray(tracks) ? tracks : []).flatMap((t) => {
         const design = readDesign(t);
         return design && typeof t.id === 'string' ? [{ id: t.id, own: true, ...design }] : [];
       });
-    } catch { own = []; }
+    } catch { /* nothing there that could be used */ }
+    const waiting = own.filter((t) => unsaved.has(t.id));
+    own = stored.map((t) => waiting.find((w) => w.id === t.id) ?? t);
+    own.push(...waiting.filter((w) => !own.includes(w)));
   }
-  function keep(key, value) {
-    if (!lasting) return;
-    try { storage.setItem(key, value); } catch { lasting = false; }
+  function write() {
+    try {
+      storage?.setItem(TRACKS, JSON.stringify({ version: 1, tracks: own.map(({ id, name, width, points }) => ({ id, name, width, points })) }));
+      lasting = Boolean(storage);
+      if (lasting) unsaved.clear();
+    } catch { lasting = false; }
   }
-  const write = () => keep(TRACKS, JSON.stringify({ version: 1, tracks: own.map(({ id, name, width, points }) => ({ id, name, width, points })) }));
+  function keepChosen() {
+    try { storage?.setItem(CHOSEN, chosen); } catch { lasting = false; }
+  }
   const list = () => [FIRST, ...own];
 
   function unique(name, id) {
@@ -43,7 +54,7 @@ export function createLibrary(storage) {
     /** Whether the tracks outlast the page. */
     get lasting() { return lasting; },
     chosen: () => list().find((t) => t.id === chosen) ?? FIRST,
-    choose(id) { chosen = id; keep(CHOSEN, id); },
+    choose(id) { chosen = id; keepChosen(); },
     /** Saves a new track, or a new form of the one with this id. */
     save(design, id) {
       read();
@@ -51,6 +62,7 @@ export function createLibrary(storage) {
       const track = { id: at < 0 ? newId(own) : id, own: true, ...design };
       track.name = unique(tidyName(design.name), track.id);
       if (at < 0) own.push(track); else own[at] = track;
+      unsaved.add(track.id);
       write();
       return track;
     },
@@ -58,6 +70,13 @@ export function createLibrary(storage) {
       read();
       own = own.filter((t) => t.id !== id);
       write();
+    },
+    /** Tries once more to keep what found no room. */
+    retry() {
+      if (lasting || !storage) return;
+      read();
+      write();
+      if (lasting) keepChosen();
     },
     freeName() {
       const taken = new Set(list().map((t) => t.name));

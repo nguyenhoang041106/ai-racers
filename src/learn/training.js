@@ -1,15 +1,14 @@
 // Lets a whole pack of brains drive, scores each run and breeds the next
 // generation from the best. Nothing here knows about the page: call step()
 // as often as wanted.
-import { createRacer, stepRacer, SENSORS } from '../sim/race.js';
+import { createRacer, stepRacer } from '../sim/race.js';
 import { startProgress, followProgress } from '../sim/progress.js';
 import { brainDriver } from './brain.js';
 import { firstGeneration, nextGeneration } from './evolve.js';
 import { randomFrom } from './random.js';
+import { needsNewBrains, sensorsOf, sizesOf, USUAL } from './setup.js';
 
 export const TRAINING = {
-  count: 60,        // cars in a generation
-  sizes: [SENSORS.angles.length + 1, 6, 2], // the sensors and the speed in, throttle and steering out
   laps: 2,          // a run is over when the car has driven this far: the second lap begins at speed
   patience: 3,      // seconds in which a car has to come
   advance: 5,       // this many metres further, or it is taken out
@@ -18,17 +17,20 @@ export const TRAINING = {
 
 /**
  * @param brains the first generation; random ones if left out
- * @param from { generation, history, best, brains } to go on with an earlier training
+ * @param setup what the user can tune, see setup.js
+ * @param from { setup, generation, history, best, brains } to go on with an earlier training
  * @returns the training. `cars` are those of the present generation, `history`
- * has the best run of each generation that is over, `best` the best of all.
+ * has the best run of each generation that is over, `best` the best of all,
+ * with its brain.
  */
-export function createTraining(track, { count = TRAINING.count, brains, from, seed = 1 } = {}) {
+export function createTraining(track, { setup = USUAL, brains, from, seed = 1 } = {}) {
   const random = randomFrom(seed), goal = TRAINING.laps * track.length;
+  const sensors = sensorsOf(from?.setup ?? setup);
   let steps = 0;
 
   const line = (list) => list.map((brain, i) => ({
     brain,
-    racer: createRacer(track, brainDriver(brain, SENSORS.range)),
+    racer: createRacer(track, brainDriver(brain, sensors.range), sensors),
     progress: startProgress(track),
     metres: 0,        // the furthest it has come
     state: 'driving', // then crashed, stuck, late or finished
@@ -56,15 +58,16 @@ export function createTraining(track, { count = TRAINING.count, brains, from, se
   function breed() {
     const { cars, history, generation } = training;
     const { brain, metres, time, score, state } = cars.reduce((a, b) => (b.score > a.score ? b : a));
-    const run = { generation, brain, metres, time, score, finished: state === 'finished' };
+    const run = { generation, metres, time, score, finished: state === 'finished' };
     history.push(run);
-    if (!training.best || score > training.best.score) training.best = run;
+    if (!training.best || score > training.best.score) training.best = { ...run, brain };
     training.generation++;
     steps = 0;
-    training.cars = line(nextGeneration(cars, random));
+    training.cars = line(nextGeneration(cars, random, training.setup));
   }
 
   const training = {
+    setup: { ...(from?.setup ?? setup) },
     generation: from?.generation ?? 1,
     history: [...(from?.history ?? [])],
     best: from?.best ?? null,
@@ -75,6 +78,12 @@ export function createTraining(track, { count = TRAINING.count, brains, from, se
       for (const car of training.cars) if (car.state === 'driving') drive(car, dt);
       if (!training.driving()) breed();
     },
+    /** Changes part of the setup from the next generation on. */
+    tune(part) {
+      const next = { ...training.setup, ...part };
+      if (needsNewBrains(training.setup, next)) throw new Error('This needs new brains.');
+      training.setup = next;
+    },
     driving: () => training.cars.reduce((n, c) => n + (c.state === 'driving'), 0),
     /** Last generation's best while it is driving, then whoever is furthest ahead. */
     leader() {
@@ -83,6 +92,6 @@ export function createTraining(track, { count = TRAINING.count, brains, from, se
       return training.cars.reduce((a, b) => (b.state === 'driving' && (!a || b.metres > a.metres) ? b : a), null);
     },
   };
-  training.cars = line(from?.brains ?? brains ?? firstGeneration(TRAINING.sizes, count, random));
+  training.cars = line(from?.brains ?? brains ?? firstGeneration(sizesOf(training.setup), training.setup.count, random));
   return training;
 }

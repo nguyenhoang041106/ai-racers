@@ -339,3 +339,24 @@ test('pressing on the ground leaves the name field, so that Delete means the poi
   p.drag([{ x, y }]);
   assert.notEqual(p.window.document.activeElement, p.$('name'));
 });
+
+test('a drawn track that found no room is kept as soon as there is some', () => {
+  const p = openPage({ storage: 'full' });
+  click(p, 'new-track');
+  p.drag(loop([[3, 0.15]]));
+  click(p, 'save');
+  assert.match(p.text('track-note'), /not let the page keep/);
+  p.storage('works');
+  p.run(4);
+  assert.equal(p.text('track-note'), '');
+  assert.equal(names(openPage({ kept: p.kept })).length, 2);
+});
+
+test('while a track is drawn the arrow keys do not belong to the car', () => {
+  const p = openPage({ drive: true });
+  assert.equal(p.down('ArrowUp'), false);
+  p.up('ArrowUp');
+  click(p, 'edit-track');
+  assert.equal(p.down('ArrowUp'), true);
+  p.up('ArrowUp');
+});
