@@ -246,7 +246,7 @@ test('a track goes into a file and comes back in another browser', async () => {
   await openFile(q, text);
   assert.equal(chosen(q), 'Đường đua: số 1/2');
   assert.equal(q.text('track-size'), p.text('track-size'));
-  assert.equal(q.kept.size, 2);
+  assert.deepEqual([...q.kept.keys()].filter((k) => !k.includes('.cars.')).length, 2);
 });
 
 test('a file that is no track is refused, and nothing changes', async () => {

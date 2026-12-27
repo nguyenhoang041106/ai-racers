@@ -8,7 +8,7 @@ import { buildPage } from '../tools/build.mjs';
  * fall the same way, so the cars learn the same way in every test.
  */
 export function openPage({ width = 1000, height = 700, drive = false, kept = new Map(), storage = 'works' } = {}) {
-  const errors = [], downloads = [], asked = [];
+  const errors = [], downloads = [], asked = [], writes = [];
   let answer = true;
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e));
@@ -36,7 +36,8 @@ export function openPage({ width = 1000, height = 700, drive = false, kept = new
         if (storage === 'forbidden') throw new w.DOMException('denied', 'SecurityError');
         return {
           getItem: (k) => kept.get(k) ?? null,
-          setItem: (k, v) => { if (storage === 'full') throw new w.DOMException('full', 'QuotaExceededError'); kept.set(k, String(v)); },
+          setItem: (k, v) => { if (storage === 'full') throw new w.DOMException('full', 'QuotaExceededError'); writes.push(k); kept.set(k, String(v)); },
+          removeItem: (k) => { kept.delete(k); },
         };
       } });
       w.confirm = (question) => { asked.push(question); return answer; };
@@ -62,7 +63,9 @@ export function openPage({ width = 1000, height = 700, drive = false, kept = new
     ...spot(p), button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', bubbles: true, cancelable: true, ...more,
   }));
   return {
-    window, $, errors, tick, downloads, asked, kept, pointer,
+    window, $, errors, tick, downloads, asked, kept, writes, pointer,
+    /** What the browser tells a page that is closed or left. */
+    leave: () => window.dispatchEvent(new window.Event('pagehide')),
     refuse: () => { answer = false; },
     /** Presses at the first place, moves through the others and lets go. */
     drag: ([first, ...others], more) => {
@@ -70,6 +73,21 @@ export function openPage({ width = 1000, height = 700, drive = false, kept = new
       for (const p of others) pointer('pointermove', p, more);
       pointer('pointerup', others.at(-1) ?? first, more);
       tick(16);
+    },
+    /** The contents of the last file that was handed over. */
+    handed: () => new Promise((done) => { const r = new window.FileReader(); r.onload = () => done(r.result); r.readAsText(downloads.at(-1).blob); }),
+    open: async (text, name = 'some.json') => {
+      const input = $('file');
+      Object.defineProperty(input, 'files', { configurable: true, value: [new window.File([text], name)] });
+      input.dispatchEvent(new window.Event('change'));
+      await new Promise((done) => setTimeout(done, 40));
+      tick(16);
+    },
+    /** Lets the cars learn at full speed until this generation. */
+    learn: (generation) => {
+      $('pace-max').click();
+      for (let i = 0; i < 2000 && Number($('generation').textContent) < generation; i++) tick(16);
+      $('pace-1').click();
     },
     text: (id) => $(id).textContent.trim(),
     shown: (id) => { for (let e = $(id); e; e = e.parentElement) if (e.hidden) return false; return true; },

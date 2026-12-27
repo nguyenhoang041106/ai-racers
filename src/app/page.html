@@ -64,6 +64,7 @@
   <div id="modes" class="choice" role="group" aria-label="Who drives">
     <button id="mode-learn" type="button" aria-pressed="true">Cars learn</button>
     <button id="mode-drive" type="button" aria-pressed="false">You drive</button>
+    <button id="mode-race" type="button" aria-pressed="false">Race</button>
   </div>
   <div id="learn">
     <section>
@@ -86,6 +87,7 @@
     <section>
       <h2>Best run so far</h2>
       <p id="best"></p>
+      <button id="save-cars" type="button" class="plain" disabled>Save cars to file</button>
       <figure id="chart-metres" hidden>
         <figcaption>Distance of each generation's best</figcaption>
         <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="5" x2="228" y2="5"/><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
@@ -96,6 +98,21 @@
         <svg viewBox="0 0 228 56" role="img"><line x1="0" y1="51" x2="228" y2="51"/><path/><circle r="4"/></svg>
         <output></output>
       </figure>
+    </section>
+  </div>
+  <div id="race" hidden>
+    <section id="race-now">
+      <h2>Lap</h2>
+      <p class="figure"><output id="race-lap"></output></p>
+      <p id="race-state"></p>
+      <table id="race-times">
+        <thead><tr><th scope="col">Seconds</th><th scope="col"><i class="you"></i>You</th><th scope="col"><i class="rival"></i>Best car</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+    <section>
+      <h2>The best car's training</h2>
+      <p id="race-best"></p>
     </section>
   </div>
   <div id="drive" hidden>

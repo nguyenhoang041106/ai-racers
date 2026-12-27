@@ -3,7 +3,7 @@
 import { CAR } from '../sim/car.js';
 
 const COLOURS = {
-  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', wrecked: '#8b8f94', other: '#e4ddc8',
+  asphalt: '#454b52', line: '#f5f5ef', kerb: '#c8372d', car: '#2f63d8', rival: '#f2a91c', wrecked: '#8b8f94', other: '#e4ddc8',
   glass: '#dce8f5', tyre: '#17191c', edge: '#8d9a7c',
 };
 const KERB_RADIUS = 22; // bends tighter than this get red and white kerbs
@@ -114,6 +114,9 @@ export function drawCar(ctx, car, colour = COLOURS.car) {
   box(-l * 0.3, 0, 0.4, w * 0.56, COLOURS.glass);
   ctx.restore();
 }
+
+/** The best trained car when you race against it. */
+export const drawRival = (ctx, car) => drawCar(ctx, car, COLOURS.rival);
 
 /** The rest of the pack, faint enough to leave the best car in front. */
 export function drawPack(ctx, cars) {

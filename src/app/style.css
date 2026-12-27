@@ -1,6 +1,6 @@
 :root {
   --ground: #cfd8c0; --panel: #f7f8f3; --ink: #20261d; --quiet: #5d6657; --line: #d9dfcf;
-  --button: #20261d; --button-ink: #fff; --car: #2f63d8; --warning: #a3281f;
+  --button: #20261d; --button-ink: #fff; --car: #2f63d8; --rival: #f2a91c; --warning: #a3281f;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -50,6 +50,16 @@ h2 label { display: inline; }
 #width-value { float: right; font-weight: 400; }
 #problems, #track-note { color: var(--warning); white-space: pre-line; overflow-wrap: anywhere; }
 #problems:empty, #track-note:empty { display: none; }
+#track-note.good { color: var(--ink); }
+#best + button { margin-top: 10px; }
+table { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 0; border-top: 1px solid var(--line); text-align: right; font-weight: 400; }
+th:first-child { text-align: left; }
+thead th { border-top: 0; font-size: 13px; }
+tbody tr:last-child > * { font-weight: 600; }
+th i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+th .you { background: var(--car); }
+th .rival { background: var(--rival); }
 #view.drawing { cursor: crosshair; touch-action: none; }
 figure { margin: 14px 0 0; font-size: 13px; }
 figure svg { display: block; width: 100%; margin: 4px 0; touch-action: pan-y; }
