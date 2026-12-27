@@ -7,6 +7,8 @@ const STEP = 2; // metres between two points of the middle line, about
 const FINE = 40; // samples between two design points before evening out
 const SOFTEN = 6; // passes that round off the sharpest part of each bend
 
+const TOGETHER = 1; // metres; points closer than this count as one
+
 const gap = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
 
 /** A smooth closed curve through all points (centripetal Catmull-Rom, which makes no loops). */
@@ -29,7 +31,7 @@ function smooth(points) {
 }
 
 /** The same closed curve with its points at equal distances along it. */
-function even(curve) {
+export function even(curve) {
   const at = [0];
   curve.forEach((p, i) => at.push(at[i] + gap(p, curve[(i + 1) % curve.length])));
   const length = at.at(-1), count = Math.round(length / STEP);
@@ -44,7 +46,7 @@ function even(curve) {
 }
 
 /** Moves each point towards its neighbours, which takes the peaks out of the bends. */
-function soften(line) {
+export function soften(line) {
   const n = line.length;
   return line.map((p, i) => {
     const a = line[(i - 1 + n) % n], b = line[(i + 1) % n];
@@ -57,8 +59,16 @@ const wallsAlong = (edge) => edge.map((a, i) => {
   return { ax: a.x, ay: a.y, bx: b.x, by: b.y };
 });
 
+/** The points of a design as { x, y }, without those that lie on top of the one before. */
+export function designPoints(points) {
+  const out = [];
+  for (const [x, y] of points) if (!out.length || gap(out.at(-1), { x, y }) >= TOGETHER) out.push({ x, y });
+  while (out.length > 1 && gap(out[0], out.at(-1)) < TOGETHER) out.pop();
+  return out;
+}
+
 export function buildTrack({ points, width }) {
-  let { line } = even(smooth(points.map(([x, y]) => ({ x, y }))));
+  let { line } = even(smooth(designPoints(points)));
   for (let i = 0; i < SOFTEN; i++) line = soften(line);
   const { line: centre, length } = even(line);
   const n = centre.length;
