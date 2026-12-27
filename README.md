@@ -2,6 +2,10 @@
 
 Cars that teach themselves to drive a track, in one browser page that works offline. The cars learn while you watch; you can tune how they learn, draw your own tracks, drive a car yourself and race the best one. Tracks and trained cars are kept.
 
+![The first generation piles up at the start; by the twelfth a third of the cars are still driving round the track](docs/learning-picture.png)
+
+*Drawn by the page's own code in a test, without the side panel.*
+
 ## Try it
 
 Open `ai-racers.html` by double-clicking. Nothing is installed and the page never uses the network. **How it works** at the top of the panel opens a short guide inside the page.
@@ -56,6 +60,8 @@ The coloured lines are the distance sensors, the same as those of the cars that 
 
 You drive the blue car against the amber one, the best car trained on the chosen track. Both wait for the countdown, then drive three laps. The keys are the same as in "You drive"; R starts the race again.
 
+![The two cars at the start, and later in a bend](docs/race-picture.png)
+
 - Whoever finishes first wins. Hitting the wall loses the race, unless the other car did so before.
 - The cars cannot touch each other. You start beside the other car, level with it.
 - The panel shows the lap, how many metres you are ahead or behind, and the time of each lap.
@@ -71,6 +77,8 @@ The list at the top of the panel chooses the track, for the cars that learn as w
 | Change | Opens the chosen track in the editor; of the first track you get a copy |
 | Save to file | Hands the track to another browser or computer |
 | Open file | Opens a track, or cars with their track. If that track is there already, its cars are replaced after a question |
+
+![Drawing a loop, the finished track with its points, a place marked as impossible to drive, and cars learning on the track](docs/editor-picture.png)
 
 To draw a track, hold the mouse button down and draw one loop. It is smoothed, closed and turned into a track. The cars start where you started and go the way you drew. Then:
 
@@ -92,7 +100,7 @@ Tracks and cars are kept in this browser, on this computer. Clearing the browser
 
 ## For developers
 
-Needs Node.js 22 or newer.
+Needs Node.js 22.22.2 or newer in version 22, 24.15 or newer in version 24, or 26 and later; the test tools ask for these.
 
     npm install
     npm test
