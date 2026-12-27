@@ -44,6 +44,7 @@ export function openPage({ width = 1000, height = 700, drive = false, kept = new
       w.URL.createObjectURL = (blob) => { blobs.set(`blob:${blobs.size}`, blob); return `blob:${blobs.size - 1}`; };
       w.URL.revokeObjectURL = () => {};
       w.HTMLAnchorElement.prototype.click = function () { downloads.push({ name: this.download, blob: blobs.get(this.href) }); };
+      w.Element.prototype.setPointerCapture = () => {}; // jsdom knows no pointer but the mouse
       let dice = 0;
       w.Math.random = () => (dice = (dice + 0.37) % 1);
     },

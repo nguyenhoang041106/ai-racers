@@ -125,17 +125,23 @@ export function drawPack(ctx, cars) {
   ctx.restore();
 }
 
-/** Small arrows on the asphalt that show which way the cars go. */
-function drawDirection(ctx, { centre }) {
-  const apart = 15, size = 1.6; // points of the line, metres
+/** An arrow halfway between each two points that shows which way the cars go. */
+function drawDirection(ctx, { centre }, points) {
+  const size = 1.6, n = centre.length; // metres
+  const nearest = ([x, y]) => centre.reduce((best, p, i) =>
+    (Math.hypot(p.x - x, p.y - y) < Math.hypot(centre[best].x - x, centre[best].y - y) ? i : best), 0);
+  const at = points.map(nearest);
   ctx.strokeStyle = COLOURS.line;
   ctx.lineWidth = 0.6;
-  for (let i = apart; i < centre.length - apart / 2; i += apart) {
-    const a = centre[i], b = centre[i + 1] ?? centre[0], heading = Math.atan2(b.y - a.y, b.x - a.x);
+  at.forEach((from, k) => {
+    const steps = (at[(k + 1) % at.length] - from + n) % n;
+    if (steps < 5) return; // no room
+    const i = (from + Math.round(steps / 2)) % n;
+    const a = centre[i], b = centre[(i + 1) % n], heading = Math.atan2(b.y - a.y, b.x - a.x);
     const back = (side) => ({ x: a.x - size * Math.cos(heading + side * 0.8), y: a.y - size * Math.sin(heading + side * 0.8) });
     trace(ctx, [back(1), a, back(-1)], false);
     ctx.stroke();
-  }
+  });
 }
 
 /** @param pixel the size of one pixel of the window in metres, so that points are always easy to see */
@@ -162,7 +168,7 @@ export function drawEditor(ctx, editor, ground, pixel) {
   }
   if (editor.track) {
     drawTrack(ctx, editor.track);
-    drawDirection(ctx, editor.track);
+    drawDirection(ctx, editor.track, editor.points);
   }
   editor.points.forEach(([x, y], i) => {
     const chosen = i === editor.selected;

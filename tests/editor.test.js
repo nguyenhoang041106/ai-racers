@@ -191,3 +191,23 @@ test('the width chosen before drawing is the width of the drawn track', () => {
   draw(e, loop());
   assert.equal(e.track.width, 9);
 });
+
+test('the points of a drawn track are far enough apart to be moved', () => {
+  const start = createEditor(ground);
+  draw(start, loop([[3, 0.15]]));
+  const { points } = start.design();
+  const fine = points.filter(([x, y]) => {
+    const e = createEditor(ground, start.design()), away = Math.hypot(100 - x, 62 - y);
+    drag(e, [x, y], [x + ((100 - x) / away) * 10, y + ((62 - y) / away) * 10]);
+    return e.ready;
+  });
+  assert.ok(fine.length >= points.length * 0.7, `${fine.length} of ${points.length} can be moved 10 m inwards`);
+});
+
+test('after undo no point is chosen, so Remove takes none away', () => {
+  const e = createEditor(ground, OVAL);
+  drag(e, [100, 25], [100, 30]);
+  e.undo();
+  assert.equal(e.selected, null);
+  assert.equal(e.canRemove, false);
+});

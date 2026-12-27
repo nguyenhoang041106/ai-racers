@@ -2,9 +2,9 @@
 import { buildTrack, even, soften } from '../sim/track.js';
 import { LIMITS, leastRadius, tightBends } from '../sim/check-track.js';
 
-const SPACING = 15;    // metres between two points of the track, about
+const SPACING = 22;    // metres between two points of the track, about
 const LEAST_DRAWN = 60; // metres; anything shorter was a click or a slip
-const PASSES = [4, 8, 16, 32, 64, 128, 256]; // of softening, until every bend can be driven
+const MOST_PASSES = 300, PASSES = 4; // softening goes on, a few passes at a time, until every bend can be driven
 
 export const rounded = (v) => Math.round(v * 10) / 10;
 
@@ -38,9 +38,9 @@ export function pointsFromStroke(stroke, width, ground) {
   const into = (v, size) => rounded(Math.min(size - edge, Math.max(edge, v)));
   let { line, length } = even(trim(path).map((p) => ({ x: into(p.x, ground.width), y: into(p.y, ground.height) })));
   const count = Math.max(LIMITS.fewest + 2, Math.min(LIMITS.most, Math.round(length / SPACING)));
-  let points = null, done = 0;
-  for (const passes of PASSES) {
-    for (; done < passes; done++) line = soften(line);
+  let points = null;
+  for (let done = 0; done < MOST_PASSES; done += PASSES) {
+    for (let i = 0; i < PASSES; i++) line = soften(line);
     points = Array.from({ length: count }, (_, i) => {
       const p = line[Math.floor((i * line.length) / count)];
       return [into(p.x, ground.width), into(p.y, ground.height)];

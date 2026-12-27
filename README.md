@@ -1,6 +1,6 @@
 # AI racers
 
-Cars that teach themselves to drive a track, in one browser page that works offline. The project is being built in five batches; after the second one the cars learn, and you can drive a car yourself.
+Cars that teach themselves to drive a track, in one browser page that works offline. The project is being built in five batches; after the third one the cars learn, you can drive a car yourself, and you can draw the tracks.
 
 ## Try it
 
@@ -15,7 +15,7 @@ Sixty cars start together, each steered by its own small brain with random conte
 | Pause, Train | Stops the cars and lets them go on |
 | 1x, 5x, Fastest | How fast the time runs; Fastest is whatever the computer can do |
 | Show only the best car | Hides the others |
-| Start over | New random brains; what was learnt is lost |
+| Start over | New random brains; what this pack has learnt is lost |
 
 The blue car is the best of the last generation, or the one furthest ahead once that one is out. Its five sensor lines are drawn and shown in the panel. Point at a chart to read the value of one generation.
 
@@ -32,12 +32,32 @@ A run is over when the car touches a wall, has gone less than 5 m further in 3 s
 
 The coloured lines are the five distance sensors. They look left, half left, ahead, half right and right, up to 60 m, measured from the middle of the car. Touching a wall ends the drive. The training waits meanwhile.
 
+### Tracks
+
+The list at the top of the panel chooses the track, for the cars that learn as well as for you. The first track comes with the page and stays as it is. While the page is open every track keeps its own training, so you can look at another one and come back.
+
+| Button | What it does |
+| --- | --- |
+| Draw new | Opens the editor with empty ground |
+| Change | Opens the chosen track in the editor; of the first track you get a copy |
+| Save to file, Open file | Hands a track to another browser or computer |
+
+To draw a track, hold the mouse button down and draw one loop. It is smoothed, closed and turned into a track. The cars start where you started and go the way you drew. Then:
+
+- Drag a point to move it. Click the track between two points to add one. Remove point or the Delete key takes the chosen one out.
+- Start here moves the start to the chosen point. Turn the direction round makes the cars go the other way.
+- Undo or Ctrl+Z takes back one change. Draw again clears the ground.
+- A red ring marks a place that cannot be driven, and the panel says why: a bend that is too tight for the width, a track that touches itself or runs off the ground, or a lap under 120 m. Save waits until that is put right.
+
+Tracks are kept in this browser, on this computer. Clearing the browser's data deletes them, so save a track you care about to a file. When you change a track that cars have trained on, the training begins again at generation 1, with the brains they had.
+
 ## How it is put together
 
-- `src/sim/` is the simulation, without anything of the page: the car (`car.js`), the track and its walls (`track.js`), a grid to find the walls nearby quickly (`walls.js`), hitting a wall (`collision.js`), the sensors (`sensors.js`), one step for one car (`race.js`) and how far a car has come (`progress.js`).
+- `src/sim/` is the simulation, without anything of the page: the car (`car.js`), the track and its walls (`track.js`), what makes a track impossible to drive (`check-track.js`), a grid to find the walls nearby quickly (`walls.js`), hitting a wall (`collision.js`), the sensors (`sensors.js`), one step for one car (`race.js`) and how far a car has come (`progress.js`).
 - `src/drivers/` holds the drivers. A driver is a function that gets `{ readings, speed }` and returns `{ throttle, steer }`. The keyboard is one, a brain is another.
 - `src/learn/` is the learning: the brain, a network with 6 inputs, 6 cells in the middle and 2 outputs (`brain.js`), breeding the next generation (`evolve.js`), and driving and scoring a whole generation (`training.js`). The numbers to experiment with are `TRAINING` and `EVOLUTION`.
-- `src/data/first-track.js` is the track: points to drive through and a width.
+- `src/editor/` is drawing and changing a track, without anything of the page: a line drawn by hand becomes the points of a track (`stroke.js`), and the acts of the editor with undo (`editor.js`).
+- `src/data/` holds the tracks: the one that comes with the page, which is points to drive through and a width (`first-track.js`), the list with the user's own in the browser's storage (`library.js`), and reading a track from a file or the storage (`design.js`).
 - `src/app/` is the page.
 
 ## For developers

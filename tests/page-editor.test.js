@@ -58,10 +58,10 @@ test('a new track is drawn, saved, chosen, and the cars drive on it', () => {
 });
 
 test('the track is still there, and chosen, when the page is opened again', () => {
-  const p = drawn({}, 'Banana'), again = openPage({ kept: p.kept });
+  const p = drawn({ drive: true }, 'Banana'), again = openPage({ kept: p.kept, drive: true });
   assert.equal(chosen(again), 'Banana');
   assert.equal(again.text('track-size'), p.text('track-size'));
-  assert.deepEqual(picture(again), (() => { const q = openPage({ kept: p.kept }); return picture(q); })());
+  assert.ok(picture(again).equals(picture(p)));
   assert.deepEqual(again.errors, []);
 });
 
@@ -307,4 +307,35 @@ test('R types an r in the name and restarts nothing', () => {
 test('drawing works in a window of another shape and on a sharp screen', () => {
   const p = drawn({ width: 600, height: 900 }), q = drawn();
   assert.equal(p.text('track-size'), q.text('track-size'));
+});
+
+test('choosing a track puts it on the ground with your car at its start', () => {
+  const p = drawn({ drive: true });
+  p.down('ArrowUp');
+  p.run(1.5);
+  p.up('ArrowUp');
+  pick(p, 'First track');
+  assert.equal(p.speed(), 0);
+  assert.ok(picture(p).equals(picture(openPage({ drive: true }))));
+});
+
+test('cars that started over are still the new ones after a look at another track', () => {
+  const p = drawn();
+  p.$('pace-max').click();
+  for (let i = 0; i < 300 && Number(p.text('generation')) < 3; i++) p.tick(16);
+  p.$('train').click();
+  p.$('again').click();
+  p.$('train').click();
+  pick(p, 'First track');
+  pick(p, 'My track 1');
+  assert.equal(p.text('generation'), '1');
+});
+
+test('pressing on the ground leaves the name field, so that Delete means the point', () => {
+  const p = openPage();
+  click(p, 'edit-track');
+  p.$('name').focus();
+  const [x, y] = firstTrack.points[3];
+  p.drag([{ x, y }]);
+  assert.notEqual(p.window.document.activeElement, p.$('name'));
 });

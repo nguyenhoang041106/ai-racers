@@ -73,3 +73,18 @@ test('every problem says in words what to do', () => {
   const { problems } = checkTrack({ points: OVAL.map(([x, y]) => [x, y - 22]), width: 12 }, ground);
   assert.match(problems[0].text, /\w+.*\.$/);
 });
+
+test('all four sides of the ground are watched', () => {
+  for (const [dx, dy] of [[0, -22], [0, 18], [-30, 0], [30, 0]]) {
+    assert.deepEqual(kinds(OVAL.map(([x, y]) => [x + dx, y + dy])), ['outside'], `${dx},${dy}`);
+  }
+});
+
+test('a folded bend is one problem, not two, and its marks do not pile up', () => {
+  const points = OVAL.map((p) => [...p]);
+  points.splice(2, 0, [112, 27], [115, 42], [124, 27]);
+  const { problems } = checkTrack({ points, width: 16 }, ground);
+  assert.deepEqual(problems.map((p) => p.kind), ['tight']);
+  const [{ places }] = problems;
+  places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 8)));
+});

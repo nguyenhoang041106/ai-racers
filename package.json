@@ -1,6 +1,6 @@
 {
   "name": "ai-racers",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cars that teach themselves to drive a track, in one offline browser page",
   "private": true,
   "type": "module",
